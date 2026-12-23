@@ -39,7 +39,7 @@ export class Verfolger {
   neu(box, f, farbe) { const s = new Spur(++this.n, box, f, farbe); this.spuren.push(s); return s; }
   // Ein Bild: funde = [{ box, score, farbe }] in Pixeln, schwenk = Bildverschiebung seit dem letzten Bild.  -> { zustand, box, grund }
   schritt(funde, f, schwenk = [0, 0]) {
-    const Z = this.ziel, halten = Math.round(this.fps * 1.0);
+    const Z = this.ziel, halten = Math.round(this.fps * 1.0), warWeg = Z ? f - 1 - Z.f : 0;
     this.spuren = this.spuren.filter((s) => s === Z || f - s.f <= halten);
     for (const s of this.spuren) s.pred = s.voraus(schwenk, f - s.f);
     const hoch = funde.filter((q) => q.score >= 0.4), tief = funde.filter((q) => q.score < 0.4); let frei = this.spuren.slice(), zielFund = null, abstand2 = Infinity; const belegt = new Set();
@@ -53,6 +53,7 @@ export class Verfolger {
     }
     for (const q of hoch) if (!belegt.has(q)) this.neu(q.box, f, q.farbe);
     if (!Z) return { zustand: 'verloren', box: null };
+    if (zielFund && warWeg > 0.25 * this.fps) this.neuAuf = true; // länger weg gewesen: auch bei guter Übereinstimmung nur unter Vorbehalt
     if (zielFund) { this.zurueck = this.zurueck > 0 ? this.zurueck - 1 : 0; for (const s of this.spuren) if (s !== Z && s.f === f && s.treffer >= 3) this.andere.set(s.id, s.farbe); }
     else { const r = this.wiederfinden(f); if (!r) return { zustand: 'verloren', box: null, fehlt: f - Z.f }; zielFund = r; this.zurueck = 6; this.neuAuf = true; }
     const ueber = Math.max(0, ...funde.filter((o) => o !== zielFund).map((o) => iou(o.box, zielFund.box))), fremd = farbAbstand(this.zielFarbe, zielFund.farbe);
