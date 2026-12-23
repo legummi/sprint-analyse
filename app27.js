@@ -1054,7 +1054,8 @@ async function detectFramesNeu(erk, i0, n, fileFps, target, ctx, canvas, prog, t
     }
   }
   return { frames, times, lanes };
-  function umgebung(e, Z, fehlt, s) { const a = Math.min(Math.max(2.6 * Z.h, 0.25 * kl) * (1 + 0.1 * Math.min(fehlt, 12)), 1.4 * kl), x = Z.x + Z.v[0] + s[0], y = Z.y + Z.v[1] + s[1]; return doppelteWeg(e.suche(video, W, H, [x - a / 2, y - a / 2, a, a], 448).filter((q) => !q.rand)); }
+  function umgebung(e, Z, fehlt, s) { const a = Math.min(Math.max(2.6 * Z.h, 0.25 * kl) * (1 + 0.1 * Math.min(fehlt, 12)), 1.4 * kl), x = Z.x + Z.v[0] + s[0], y = Z.y + Z.v[1] + s[1]; const bw = Math.min(a, W), bh = Math.min(a, H); // Ausschnitt ins Bild schieben: graue Ränder stören den Detektor
+    return doppelteWeg(e.suche(video, W, H, [Math.max(0, Math.min(W - bw, x - bw / 2)), Math.max(0, Math.min(H - bh, y - bh / 2)), bw, bh], 448).filter((q) => !q.rand)); }
   function gleich(a, b) { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return w > 0 && h > 0 && w * h > 0.5 * Math.min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])); }
 }
 async function detectFrames(lmk, i0, n, fileFps, target, ctx, canvas, prog, targetT) {
