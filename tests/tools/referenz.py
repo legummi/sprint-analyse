@@ -9,7 +9,6 @@ Die Referenz entsteht ohne Blick auf das Ergebnis der App. Track-IDs prüft dana
 import glob, json, os, sys, time
 import cv2, numpy as np
 from scipy.optimize import linear_sum_assignment
-from rtmlib import YOLOX, RTMPose
 
 def iou(a, b):
     a, b = np.asarray(a, float).reshape(-1, 4), np.asarray(b, float).reshape(-1, 4)
@@ -26,16 +25,48 @@ def nms(b, s, thr=0.6):
         o = r[(I < thr) & (ix < 0.85)]
     return np.array(keep, int)
 
+def sitzung(onnx, gpu):
+    import onnxruntime as ort
+    ort.set_default_logger_severity(4); so = ort.SessionOptions(); so.add_free_dimension_override_by_name('batch', 1)
+    P = ['CPUExecutionProvider']
+    if gpu == 'coreml': P = [('CoreMLExecutionProvider', {'ModelFormat': 'MLProgram', 'MLComputeUnits': 'ALL', 'RequireStaticInputShapes': '1'})] + P
+    elif gpu == 'cuda': P = ['CUDAExecutionProvider'] + P
+    return ort.InferenceSession(onnx, so, providers=P)
+
+class Posenmodell:
+    """RTMPose (SimCC): Kasten -> Affinausschnitt 288x384 -> Punkte in Bildpixeln und Sicherheit."""
+    MEAN, STD = np.array([123.675, 116.28, 103.53]), np.array([58.395, 57.12, 57.375])
+    def __init__(s, onnx, gpu, wh=(288, 384)): s.s = sitzung(onnx, gpu); s.i = s.s.get_inputs()[0].name; s.wh = wh
+    def ausschnitt(s, img, box, pad=1.25):
+        w, h = s.wh; x0, y0, x1, y1 = box; c = np.array([(x0 + x1) / 2, (y0 + y1) / 2]); bw, bh = (x1 - x0) * pad, (y1 - y0) * pad
+        if bw > bh * w / h: bh = bw * h / w
+        else: bw = bh * w / h
+        k = bw / w; M = np.array([[1 / k, 0, w / 2 - c[0] / k], [0, 1 / k, h / 2 - c[1] / k]]); return cv2.warpAffine(img, M, (w, h), flags=cv2.INTER_LINEAR if k < 1.5 else cv2.INTER_AREA), k, c
+    def __call__(s, img, box):
+        a, k, c = s.ausschnitt(img, box); x = ((a[:, :, ::-1] - s.MEAN) / s.STD if s.rgb else (a - s.MEAN[::-1]) / s.STD[::-1]).transpose(2, 0, 1)[None].astype(np.float32)
+        r = s.s.run(None, {s.i: x}); return s.lesen(r, k, c)
+    rgb = True
+    def lesen(s, r, k, c):
+        X, Y = r[0][0], r[1][0]; p = np.stack([X.argmax(1), Y.argmax(1)], 1) / 2.0; v = np.minimum(X.max(1), Y.max(1)); return (p - np.array(s.wh) / 2) * k + c, v
+
+class ViTPose(Posenmodell):
+    """Zweites Modell zum Vergleich: ViTPose-L (Heatmaps 64x48), COCO-25 mit Fußpunkten."""
+    def lesen(s, r, k, c):
+        h = r[0][0]; n, hh, hw = h.shape; q = h.reshape(n, -1).argmax(1); x, y = (q % hw).astype(float), (q // hw).astype(float); v = h.reshape(n, -1).max(1)
+        for j in range(n):  # Unterpixel über Nachbarwerte
+            a, b = int(x[j]), int(y[j])
+            if 0 < a < hw - 1 and 0 < b < hh - 1:
+                l = np.log(np.maximum(h[j, b - 1:b + 2, a - 1:a + 2], 1e-6)); dx, dy = (l[1, 2] - l[1, 0]) / 2, (l[2, 1] - l[0, 1]) / 2; dxx, dyy = l[1, 2] - 2 * l[1, 1] + l[1, 0], l[2, 1] - 2 * l[1, 1] + l[0, 1]
+                if dxx < 0: x[j] += np.clip(-dx / dxx, -.5, .5)
+                if dyy < 0: y[j] += np.clip(-dy / dyy, -.5, .5)
+        p = np.stack([(x + .5) * s.wh[0] / hw, (y + .5) * s.wh[1] / hh], 1); return (p - np.array(s.wh) / 2) * k + c, v
+
 class Finder:
     """Personen im Vollbild und in überlappenden quadratischen Kacheln (kleine Personen)."""
-    def __init__(s, onnx, device): s.d = YOLOX(onnx, model_input_size=(640, 640), mode='human', score_thr=0.15, nms_thr=0.65, backend='onnxruntime', device=device) if 'mode' in YOLOX.__init__.__code__.co_varnames else YOLOX(onnx, model_input_size=(640, 640), score_thr=0.15, nms_thr=0.65, backend='onnxruntime', device=device)
+    def __init__(s, onnx, gpu): s.s = sitzung(onnx, gpu); s.i = s.s.get_inputs()[0].name
     def raw(s, img):
-        r = s.d(img); 
-        if isinstance(r, tuple): b, sc = r[0], r[1]
-        else: b, sc = r, None
-        b = np.asarray(b, float).reshape(-1, b.shape[-1] if len(b) else 4)
-        if sc is None: sc = b[:, 4] if b.shape[1] > 4 else np.full(len(b), 0.5)
-        return b[:, :4], np.asarray(sc, float).reshape(-1)
+        k = 640 / max(img.shape[:2]); q = np.full((640, 640, 3), 114, np.uint8); r = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR)[:640, :640]; q[:r.shape[0], :r.shape[1]] = r
+        d = np.asarray(s.s.run(None, {s.i: q.transpose(2, 0, 1)[None].astype(np.float32)})[0], float).reshape(-1, 5); d = d[(d[:, 4] >= 0.15) & (d[:, 3] - d[:, 1] > 8)]; return d[:, :4] / k, d[:, 4]
     def __call__(s, img):
         H, W = img.shape[:2]; B, S = [], []
         def add(x0, y0, x1, y1, rand):
@@ -116,24 +147,26 @@ def posen(path, frames, model, welche=None):
         ok, img = cap.read(); out = {}
         sel = [t for t in fr if welche is None or t[0] in welche]
         if sel:
-            bb = [[t[1], t[2], t[3], t[4]] for t in sel]; k, s = model(img, bboxes=bb)
-            for t, kk, ss in zip(sel, k, s): out[t[0]] = [[round(float(x), 1), round(float(y), 1), round(float(c), 2)] for (x, y), c in zip(kk, ss)]
+            for t in sel:
+                kk, ss = model(img, t[1:5]); out[t[0]] = [[round(float(x), 1), round(float(y), 1), round(float(c), 2)] for (x, y), c in zip(kk, ss)]
         res.append(out)
     return res
 
 def onnx(ordner, muster): return sorted(glob.glob(os.path.join(ordner, muster, '**', '*.onnx'), recursive=True) or glob.glob(os.path.join(ordner, muster)))[0]
 
 if __name__ == '__main__':
-    md, aus = sys.argv[1:3]; dev = os.environ.get('REF_DEVICE', 'mps'); rest = sys.argv[3:]; os.makedirs(aus, exist_ok=True)
-    finder = Finder(onnx(md, 'yolox_x*'), dev); pose = RTMPose(onnx(md, 'rtmpose-x*'), model_input_size=(288, 384), backend='onnxruntime', device=dev)
+    md, aus = sys.argv[1:3]; gpu = os.environ.get('REF_GPU', 'coreml' if sys.platform == 'darwin' else ''); os.makedirs(aus, exist_ok=True); rest = sys.argv[3:]
+    if '--zweit' in rest:
+        clip, ids = rest[0], {int(x) for x in rest[rest.index('--zweit') + 1].split(',')}; name = os.path.splitext(os.path.basename(clip))[0]; d = json.load(open(os.path.join(aus, name + '.auto.json')))
+        P = posen(clip, d['tracks'], ViTPose(onnx(md, 'vitpose-l*'), gpu, (192, 256)), ids); json.dump(dict(video=name, method='ViTPose-L COCO-25', pose=P), open(os.path.join(aus, name + '.vit.json'), 'w')); print(name, 'zweites Modell fertig', flush=True); sys.exit()
+    finder = Finder(onnx(md, 'yolox_x*'), gpu); pose = Posenmodell(onnx(md, 'rtmpose-x*'), gpu)
     for clip in rest:
         name = os.path.splitext(os.path.basename(clip))[0]; out = os.path.join(aus, name + '.auto.json')
         if os.path.exists(out): continue
-        t0 = time.time(); fps, W, H, frames, sh = tracke(clip, finder); t1 = time.time()
-        # Tracks unter 0,25 s sind meist Fehlerkennungen; die 14 mit der größten Fläche bekommen Posen
-        n = {}; 
+        t0 = time.time(); fps, W, H, frames, sh = tracke(clip, finder); t1 = time.time(); n = {}
         for fr in frames:
             for t in fr: n.setdefault(t[0], []).append(t[4] - t[2])
+        # Tracks unter 0,25 s sind meist Fehlerkennungen; die 14 mit der größten Fläche bekommen Posen
         gut = sorted([k for k, v in n.items() if len(v) >= max(4, 0.25 * fps)], key=lambda k: -sum(n[k]))[:14]; frames = [[t for t in fr if t[0] in gut] for fr in frames]
         P = posen(clip, frames, pose, set(gut)); json.dump(dict(video=name, fps=fps, W=W, H=H, method='YOLOX-x (Vollbild+Kacheln) + Kalman/Hungarian + RTMPose-x Halpe26 384x288', tracks=frames, camShift=sh, pose=P), open(out, 'w'))
         print(f'{name}: {len(frames)} Bilder, Tracks {[(k, len(n[k]), round(float(np.median(n[k])))) for k in gut]}, Suche {t1 - t0:.0f}s, Pose {time.time() - t1:.0f}s', flush=True)
