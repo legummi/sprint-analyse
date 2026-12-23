@@ -15,46 +15,52 @@ Zuletzt aktualisiert: 23.12.2026. Neue Session: diese Datei zuerst lesen, dann `
 
 | # | Schritt | Status |
 | --- | --- | --- |
-| 0 | Clips, KI-Referenz, Messung, Basiswerte | erste 12 Clips **fertig**, Ziel 40 bis 60 |
+| 0 | Clips, KI-Referenz, Messung, Basiswerte | **27 Clips fertig** (17 Entwicklung, 10 Prüfset), davon 7 mit 400 m Hürden. Ziel 40 bis 60 |
 | 1 | Personensuche | **fertig**: EfficientDet-Lite0 im Ausschnitt, bei Verlust ganzes Bild in Kacheln |
-| 2 | Verfolgung mehrerer Personen | **fertig, Ziel verfehlt**: Prüfset 82 % statt 95 % |
-| 3 | Pose | Modell gewechselt (RTMPose-s). Offen: Ausreißer, Fußgeometrie, Links/Rechts |
+| 2 | Verfolgung mehrerer Personen | **wieder offen**: Neue Hürden-Clips zeigen unbemerkte Verwechslung nach Verdeckung, siehe „Nächste Schritte“ |
+| 2b | „Neu antippen“ nach Verlust oder Verwechslung | **fertig** |
+| 3 | Pose | RTMPose-m und angepasste Bereinigung **fertig auf dem Entwicklungsset**. Prüfset dafür noch nicht gemessen |
 | 4 | Bodenkontakte: Zustandsmaschine parallel zur alten Erkennung | offen, **blockiert**: kein Referenzmaterial ab 120 fps |
 | 5 | Kennwerte als Schätzung beschriften | offen |
 
 ## Aufbau (neu)
 
-- `personen.js`: Personensuche, Farbbild je Person, Pose je Kasten, Kameraschwenk. Gibt 33 Punkte im MediaPipe-Format aus, die Auswertung in `analysis7.js` ist unverändert.
+- `personen.js`: Personensuche, Farbbild je Person, Pose je Kasten, Kameraschwenk. Gibt 33 Punkte im MediaPipe-Format aus, die Auswertung bleibt in `analysis7.js`. Bilder mit Verfolgungs-Zustand bekommen dort eine schonendere Bereinigung, alte Läufe rechnen unverändert.
 - `tracker.js`: Spuren, Zuordnung, Zustände aktiv/unsicher/verloren, Wiederaufnahme. Ohne Browser testbar.
 - `app27.js`: `detectFramesNeu()` verbindet beides. Der alte Weg über MediaPipe läuft nur noch mit selbst geladenem Modell oder wenn die neuen Modelle nicht laden.
-- `ort/`, `models/LIZENZEN.md`: Laufzeit und Lizenzen. Einmaliger Download etwa 45 MB (vorher 25).
+- `ort/`, `models/LIZENZEN.md`: Laufzeit und Lizenzen. Einmaliger Download etwa 50 MB (vorher 25). Das Pose-Modell liegt gepackt vor (`tests/tools/modell_halbieren.py`), `entpacken()` in `personen.js` baut es beim Laden zusammen.
+- „Neu antippen“: `neuVerfolgen()` und `neuAntippen()` in `app27.js`, Leiste `#edTipp`. Ersetzt nie Stücke hinter einem schon selbst angetippten Bild.
 
 ## Bekannte Schwächen
 
-- Lange Verdeckung (`enugu_100b`, `kazan_start`): Person bleibt danach oft verloren. Gewollt vorsichtig, aber es fehlt ein „neu antippen“ für den Rest des Videos.
-- Einzelne Bilder liegen direkt vor einer Verdeckung noch ohne Hinweis auf der verdeckenden Person (4 Bilder je Set).
-- Gleiche Kleidung im Kreuzen ist kaum getestet.
-- Die Bewertung zeigt auch bei nur einem ausgewerteten Schritt „Sauberer Lauf“. Das ist irreführend (alt, noch nicht geändert).
-- Auf dem iPhone noch nicht getestet. Dafür misst `index.html#selbsttest` jetzt das Tempo je Bild.
-- Das MediaPipe-Paket versucht, einen Aufruf an `odml.pa.googleapis.com/v1/log` zu senden. Das Paket ist unverändert, Inhalt des Aufrufs nicht untersucht. Vor `main` klären, weil die App „läuft komplett im Browser“ verspricht.
+- **Wichtigster Fehler:** `kanto_w1_ziel` springt nach einer Verdeckung unbemerkt auf eine andere Läuferin (166 von 300 Bildern falsch, 162 ohne Hinweis über alle Clips). `berlin_seite1` zeigt 25 Bilder lang einen fremden Läufer, obwohl die Zielperson gar nicht im Bild ist (immerhin als „unsicher“). Ursache: `wiederfinden()` in `tracker.js` verlangt nur ähnliche Farbe. War vorher kaum jemand anderes zu sehen, fehlt der Vergleich.
+- Farbe allein trennt nicht genug: Bei einer Schwelle, die 80 % der Zielbilder behält, liegen noch 16 % der Fremden darunter. Farbe nur aus Rumpf und Hose nach Pose ist nicht besser (15 %).
+- Lange Verdeckung (`enugu_100b`, `kanto_w2_ziel`, `kazan_start`): Person bleibt danach oft verloren. Gewollt vorsichtig, „Neu antippen“ füllt den Rest.
+- Rechenzeit: RTMPose-m braucht im Browser gut das Doppelte von RTMPose-s. Auf dem M2 etwa 0,18 s je Bild. Auf dem iPhone nicht getestet, `index.html#selbsttest` misst es.
+- Kontakte sind weiter nie gegen eine Referenz gemessen.
+
+Erledigt: „Sauberer Lauf“ bei zu wenig Schritten. Der Aufruf des MediaPipe-Pakets an `odml.pa.googleapis.com` ist per Content-Security-Policy gesperrt.
 
 ## Nächste Schritte
 
-1. Weitere Clips, Rohvideos liegen schon bereit: 400 m Hürden (`kanto_400h_*`: Start etwa 87 bis 94 s, Zielgerade etwa 136 bis 149 s), Laufband-Sprints `plos_laufband_s005` bis `s010`, Hindernislauf und 400 m `gps_*`, Marathon hochkant `berlin23_hoch`, seitlich `berlin22_*`.
-2. „Neu antippen“ nach einem Verlust, dann Pose-Nachbearbeitung.
-3. Kontakte, sobald Material da ist. Prüfseite für etwa 20 Kontakte des Nutzers noch nicht gebaut.
-4. Linkliste mit YouTube-Videos noch nicht begonnen.
+1. Verfolgung: Wiederaufnahme zusätzlich an die mögliche Bewegung binden (Abstand zur vorhergesagten Lage in Körperhöhen je Sekunde, Kameraschwenk herausgerechnet) und nach Verlassen des Bildes über den Rand nur am selben Rand wieder zulassen. Zum schnellen Testen: `python tests/browser/funde.py` zeichnet Funde auf, `node tests/spur.mjs FUNDEORDNER --verlauf` spielt `tracker.js` damit ab. Auf dem Mac liegen schon Aufzeichnungen von fünf Clips in `ergebnisse/funde`, der Rest: `skripte/funde.sh`, je Clip ein eigener Browserstart (nach dem fünften Clip im selben Browser kam ein Fehler). Es gab eine Verbindungsunterbrechung, also zuerst nachsehen, was dort liegt.
+2. Danach alle Entwicklungsclips in der App messen, dann einmal das Prüfset für Schritt 2 und 3. Alte App auf den neuen Prüfclips messen (`--root app_basis`).
+3. Vergleichsvideos für die neuen Clips.
+4. Kontakte, sobald Material da ist. Prüfseite für etwa 20 Kontakte des Nutzers noch nicht gebaut.
+5. Vor `main` fragen.
+
+YouTube: Kandidaten zum Anschreiben in `tests/youtube-kandidaten.md`. Nicht herunterladen, solange der Rechteinhaber es nicht erlaubt.
 
 ## Daten und Rechner
 
-- Mac des Nutzers (M2), Ordner `~/Projekte/sprint-daten`: `videos/roh`, `videos/clips`, `ergebnisse/ref` (volle KI-Referenz), `ergebnisse/<lauf>`, `vergleich` (Vergleichsvideos), `repo` (Klon), `app_basis` (alter Stand). Schreibende Befehle dort hat er am 23.12.2026 für diesen Ordner freigegeben.
-- Messen: `sh skripte/mess.sh NAME VERGLEICHSLAUF` im Datenordner, etwa 4 Minuten für das Entwicklungsset. Die Verbindung zum Mac bricht nach 115 s ab, Längeres über `skripte/bg.py` starten.
+- Mac des Nutzers (M2), Ordner `~/Projekte/sprint-daten`: `videos/roh`, `videos/clips`, `ergebnisse/ref` (volle KI-Referenz), `ergebnisse/<lauf>`, `vergleich` (Vergleichsvideos), `repo` (Klon), `app_basis` (alter Stand), `wz` (zweiter Klon für Referenz und Werkzeuge; `repo` nicht aktualisieren, solange eine Messung läuft). Schreibende Befehle dort hat er am 23.12.2026 für diesen Ordner freigegeben.
+- Messen: `sh skripte/mess.sh NAME VERGLEICHSLAUF` im Datenordner, etwa 15 Minuten für das Entwicklungsset (17 Clips). Die Verbindung zum Mac bricht nach 115 s ab, Längeres über `skripte/bg.py` starten.
 
 ## Datensätze
 
 | Datensatz | Ergebnis |
 | --- | --- |
-| BioCV (Uni Bath) | 200 fps mit Kraftmessplatten, auch Laufen. **Beste Quelle für Kontakte.** Nur auf Antrag beim Research Data Service |
+| BioCV (Uni Bath) | 200 fps mit Kraftmessplatten, auch Laufen. **Beste Quelle für Kontakte.** Beantragt, Vorgang I26-0361037, Uni geschlossen bis 4.1.2027 |
 | AthletePose3D | Laufvideos laut Paper mit 120 fps. Nur nichtkommerzielle Forschung, Herunterladen gilt als Zustimmung: Entscheidung des Nutzers |
 | AthleticsPose | veröffentlicht keine Videos |
 | VideoRun2D | kein Download gefunden, müsste man anfragen |
@@ -64,6 +70,6 @@ Zuletzt aktualisiert: 23.12.2026. Neue Session: diese Datei zuerst lesen, dann `
 
 ## Offene Fragen an den Nutzer
 
-- [ ] BioCV beantragen, AthletePose3D-Bedingungen annehmen oder ablehnen
+- [ ] AthletePose3D-Bedingungen annehmen oder ablehnen
 - [ ] Tempo auf dem iPhone messen
 - [ ] IMG_6246 im Datenordner ablegen; welcher Läufer ist er, A oder B?

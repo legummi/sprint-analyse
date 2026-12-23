@@ -50,7 +50,11 @@ Die Videos selbst liegen nicht im Repo (Größe, Privatsphäre). Die Exporte in 
 | Sichtprüfung | `python tests/tools/ansehen.py CLIP REF.auto.json AUS.jpg`, Ergebnis in `tests/data/clips/pruefung.json` eintragen |
 | Zweites Modell, Abschluss, App | `sh tests/tools/kette.sh DATEN APPSTAND NAME` |
 | Nur App | `python tests/browser/run_all.py CLIPS AUS --set entw --gpu` |
-| Messen | `node tests/messen.mjs AUS --vergleich ALT --verlauf --kategorien` |
+| Messen (Rohpose und bereinigte Pose) | `node tests/messen.mjs AUS --vergleich ALT --verlauf --kategorien` |
+| „Neu antippen“ simulieren | `python tests/browser/run_all.py CLIPS AUS --set entw --gpu --nachtippen 1` |
+| Pose-Modelle und Kästen außerhalb der App vergleichen | `python tests/tools/pose_varianten.py ID …` |
+| Funde aufzeichnen, Verfolgung ohne Browser abspielen | `python tests/browser/funde.py CLIPS FUNDE ID --gpu`, dann `node tests/spur.mjs FUNDE --verlauf` |
+| Trennschärfe der Kleidungsfarben | `python tests/tools/farbe_pruefen.py REF CLIPS ID …` |
 | Tracker ohne Browser | `node tests/tracker.test.mjs` |
 | Suche und Pose einzeln | `python tests/browser/erkenner_test.py CLIPS MODELLE` |
 | Vergleichsvideo | `python tests/tools/vergleich.py CLIPS ALT NEU AUS ID …` |

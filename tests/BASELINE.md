@@ -2,6 +2,64 @@
 
 Gemessen mit `tests/messen.mjs` gegen die geprüfte Referenz in `tests/data/clips/`. Rohwerte je Lauf: `tests/data/laeufe/`.
 
+## Schritt 3: Pose, nur Entwicklungsset (23.12.2026)
+
+**Prüfset noch nicht gemessen.** Kommt einmal am Ende, wenn auch die Verfolgung nachgebessert ist.
+
+Acht alte Entwicklungsclips. Beinfehler in % der Körperhöhe, Mittel der Clips. „Bereinigt“ ist die Pose, aus der die App Winkel und Kontakte rechnet.
+
+| | nach Schritt 2 | jetzt |
+| --- | --- | --- |
+| Rohpose: Median / 90 % | 1,3 / 4,8 | **1,1 / 3,4** |
+| Rohpose: Links/Rechts-Tausch | 1,3 % | **0,1 %** |
+| bereinigt: Median / 90 % / 98 % | 4,8 / 18,7 / 35,1 | **1,1 / 3,5 / 11,7** |
+| bereinigt: Links/Rechts-Tausch | 29,5 % | **0,1 %** |
+| bereinigt: vorhandene Beinpunkte | 83,4 % | **100 %** |
+
+Die alte Bereinigung hat die gute neue Pose also verschlechtert: Sie tauschte Beine nach dem Schrittrhythmus, auch wo die Pose stimmte.
+
+| Änderung | bereinigt 90 % | Entscheidung |
+| --- | --- | --- |
+| kein Beintausch nach Schrittrhythmus | 18,7 → 5,6 | behalten |
+| keine starren Knochenlängen (bei Zoom falsch) | 5,6 → 4,2 | behalten |
+| alle Stücke statt nur das längste | 4,2 → 4,4, dafür 85,9 → 100 % der Punkte | behalten |
+| RTMPose-m statt RTMPose-s | 4,4 → 3,5 | behalten |
+| Bild-zu-Bild-Tauschprüfung auch abschalten | schlechter | verworfen |
+| Knochenlängen mit mitwachsendem Maßstab | keine Verbesserung | verworfen |
+| Glättung nach Punktsicherheit, unsichere Punkte weglassen, robuste Wiederholung | keine Verbesserung | verworfen |
+| RTMPose-s: gespiegelt mitteln, engerer/weiterer Kasten, zweiter Durchgang | höchstens 5,3 → 4,9 roh, bei doppelter Zeit | verworfen |
+
+## Neue Clips: Verfolgung auf 17 Entwicklungsclips
+
+| | alte App | jetzt |
+| --- | --- | --- |
+| richtige Person, Mittel der Clips | 60,6 % | **86,4 %** |
+| richtige Person, alle Bilder | 62,9 % | **86,9 %** |
+| falsche Person (Bilder) | 22,2 % | 5,1 % |
+| keine Pose (Bilder) | 14,9 % | 8,0 % |
+
+| neuer Clip | richtige Person alt → jetzt | falsche Person jetzt | Beinfehler Median (90 %) jetzt |
+| --- | --- | --- | --- |
+| kanto_w1_start (400 m Hürden) | 100,0 → 73,0 % | 0,0 % | 0,9 (2,1) |
+| kanto_w1_ziel (400 m Hürden) | 84,7 → **41,7 %** | **55,3 %** | 0,8 (2,2) |
+| kanto_w2_start (400 m Hürden) | 78,9 → 100,0 % | 0,0 % | 1,3 (3,7) |
+| kanto_w2_huerden (400 m Hürden) | 32,9 → 100,0 % | 0,0 % | 1,1 (2,7) |
+| kanto_w2_ziel (400 m Hürden) | 5,4 → 39,7 % | 0,9 % | 0,9 (2,4) |
+| berlin_seite1 | 96,7 → 96,7 % | 0,0 %, dazu 25 Bilder Fremder ohne Zielperson | 0,6 (1,6) |
+| berlin_seite4 | 94,4 → 91,7 % | 0,0 % | 0,6 (1,3) |
+| plos_seite_schnell | 43,1 → 100,0 % | 0,0 % | 1,0 (3,5) |
+| plos_prothese | 2,0 → 100,0 % | 0,0 % | nicht gewertet, Referenz beim Prothesenbein falsch |
+
+**Rückschritt:** Bei `kanto_w1_ziel` und `kanto_w1_start` war die alte App besser. Bei `kanto_w1_ziel` bleibt die neue nach einer Verdeckung unbemerkt auf einer anderen Läuferin. 162 falsche Bilder ohne Hinweis im ganzen Set, Ziel ist 0.
+
+## Neu antippen (vier Gruppenclips, richtige Person im Mittel)
+
+| ohne | einmal | zweimal |
+| --- | --- | --- |
+| 81,5 % | 93,3 % | 95,3 % |
+
+Simuliert: getippt wird in die Mitte der längsten Lücke. Fast der ganze Gewinn kommt von `enugu_100b` (36,4 → 83,5 → 91,7 %). Der zweite Tipp brachte dort auch 5 % falsche Bilder, weil er mitten in einer Überdeckung lag.
+
 ## Schritte 1 und 2: Personensuche und Verfolgung (23.12.2026)
 
 | | Entwicklung vorher | nachher | Prüfset vorher | nachher | Ziel |
