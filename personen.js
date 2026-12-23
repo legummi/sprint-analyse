@@ -1,4 +1,4 @@
-// Personensuche (EfficientDet-Lite0 über MediaPipe) und Pose je Kasten (RTMPose-s, 26 Punkte mit Ferse und Fußspitze, über ONNX Runtime Web).
+// Personensuche (EfficientDet-Lite0 über MediaPipe) und Pose je Kasten (RTMPose-m, 26 Punkte mit Ferse und Fußspitze, über ONNX Runtime Web).
 // Alles läuft lokal im Browser. Ausgabe im MediaPipe-Format mit 33 Punkten, damit Auswertung, Anzeige und Export unverändert bleiben.
 const B = 192, H = 256; // Eingang des Pose-Modells
 // MediaPipe-Punkt -> Halpe26-Punkt (Finger gibt es in Halpe26 nicht, dort steht das Handgelenk)
@@ -11,8 +11,8 @@ async function bauen(meldung) {
   const [V, ort] = await Promise.all([import('./vision_bundle.mjs'), import('./ort/ort.wasm.min.mjs')]);
   ort.env.wasm.wasmPaths = new URL('ort/', location.href).href; ort.env.wasm.numThreads = globalThis.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1; ort.env.logLevel = 'error';
   const fs = { wasmLoaderPath: new URL('wasm/vision_wasm_internal.js', location.href).href, wasmBinaryPath: new URL('wasm/vision_wasm_internal.wasm', location.href).href };
-  meldung('Lade Personensuche und Pose-Modell (einmalig etwa 45 MB)');
-  const [det, pose] = await Promise.all([holen('models/efficientdet_lite0.tflite'), holen('models/rtmpose_s_halpe26.onnx')]);
+  meldung('Lade Personensuche und Pose-Modell (einmalig etwa 50 MB)');
+  const [det, pose] = await Promise.all([holen('models/efficientdet_lite0.tflite'), holen('models/rtmpose_m_halpe26.onnx')]);
   const o = (delegate) => ({ baseOptions: { modelAssetBuffer: det.slice(), delegate }, runningMode: 'IMAGE', scoreThreshold: 0.2, maxResults: 30, categoryAllowlist: ['person'] });
   let finder; try { if (globalThis.__forceCPU) throw 0; finder = await V.ObjectDetector.createFromOptions(fs, o('GPU')); } catch { meldung('Grafikbeschleunigung nicht verfügbar, nutze CPU (langsamer)'); finder = await V.ObjectDetector.createFromOptions(fs, o('CPU')); }
   return new Erkenner(finder, await ort.InferenceSession.create(pose, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }), ort);

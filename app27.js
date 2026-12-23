@@ -1197,7 +1197,7 @@ async function runAnalysis() {
   if (n < 10) { setStep(1); toast('Der Ausschnitt ist zu kurz.'); return; }
   const height = parseNum($('height').value) || 180; saveProfile({ heightCm: height });
   video.pause(); state.cancel = false; $('setupMsg').innerHTML = '';
-  showScreen('s-progress'); setProgress('Lade Erkennungsmodelle (einmalig etwa 45 MB)', 0);
+  showScreen('s-progress'); setProgress('Lade Erkennungsmodelle (einmalig etwa 50 MB)', 0);
   const canvas = $('procCanvas'), scale = Math.min(1, 960 / state.W); canvas.width = Math.round(state.W * scale); canvas.height = Math.round(state.H * scale);
   let lmk;
   try { lmk = await getLandmarker((t) => setProgress(t)); }
