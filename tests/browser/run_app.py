@@ -6,15 +6,15 @@ Aufruf:
 Das Video muss H.264 sein (Chrome unter Linux spielt kein HEVC):
   ffmpeg -i IMG.mov -an -c:v libx264 -crf 16 -pix_fmt yuv420p -r 60 IMG.mp4
 """
-import argparse, functools, http.server, json, os, threading, time
+import argparse, functools, http.server, json, os, sys, threading, time
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
-def serve(port):
+def serve(port, root=ROOT):
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
-    h = functools.partial(Quiet, directory=ROOT)
+    h = functools.partial(Quiet, directory=root)
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), h)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
@@ -28,11 +28,15 @@ def main():
     ap.add_argument('--camera', default='pan', choices=['pan', 'fixed'])
     ap.add_argument('--height', type=float, default=180)
     ap.add_argument('--port', type=int, default=8765)
-    ap.add_argument('--chrome', default='/usr/bin/google-chrome')
+    ap.add_argument('--chrome', default='/usr/bin/google-chrome', help='Pfad zu Chrome; fehlt er, wird das Chromium von Playwright benutzt')
+    ap.add_argument('--root', default=ROOT, help='Ordner der App (z. B. ein anderer Stand zum Vergleich)')
+    ap.add_argument('--gpu', action='store_true', help='Grafikkarte benutzen')
     a = ap.parse_args()
-    serve(a.port)
+    serve(a.port, os.path.abspath(a.root))
     with sync_playwright() as p:
-        br = p.chromium.launch(executable_path=a.chrome, headless=True, args=['--autoplay-policy=no-user-gesture-required', '--mute-audio'])
+        args = ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] + (['--enable-gpu', '--ignore-gpu-blocklist'] + (['--use-angle=metal'] if sys.platform == 'darwin' else []) if a.gpu else [])
+        kw = {'executable_path': a.chrome} if os.path.exists(a.chrome) else {'channel': 'chromium'}
+        br = p.chromium.launch(headless=True, args=args, **kw)
         pg = br.new_page(viewport={'width': 1200, 'height': 900})
         pg.on('pageerror', lambda e: print('pageerror:', e))
         pg.goto(f'http://127.0.0.1:{a.port}/index.html')
@@ -54,7 +58,7 @@ def main():
         secs = time.time() - t0
         pg.evaluate("document.getElementById('diagBtn').click()")
         data = json.loads(pg.eval_on_selector('#exportBox', 'e => e.value'))
-        data['harness'] = {'video': os.path.basename(a.video), 'tap': a.tap, 'camera': a.camera, 'seconds': round(secs, 1)}
+        data['harness'] = {'video': os.path.basename(a.video), 'tap': a.tap, 'camera': a.camera, 'seconds': round(secs, 1), 'gpu': pg.evaluate("(() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return null; const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'webgl2'; })()")}
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, 'w') as f: json.dump(data, f)
         print(f'fertig in {secs:.0f} s, {sum(1 for x in data["frames"] if x)} von {len(data["frames"])} Bildern mit Pose, {len(data["contacts"])} Kontakte -> {a.out}')
