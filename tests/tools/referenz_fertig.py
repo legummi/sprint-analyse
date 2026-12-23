@@ -50,6 +50,12 @@ for cid, p in PR.items():
                             w = v[V[nn]]; e = np.hypot(k[j][0] - w[0], k[j][1] - w[1]) / h; anz += 1
                             if e > 0.06: k[j][2] = min(k[j][2], 0.2); ab += 1   # Modelle widersprechen sich: niedrige Sicherheit, zählt nicht
                 pose[i] = None if bad('poseUnsicher', i) else [[round(a / W, 5), round(b / H, 5), round(c, 2)] for a, b, c in k]
+    # Lücken der Zielperson zwischen erstem und letztem Auftreten = verdeckt oder nicht gefunden: nicht bewerten
+    da = [i for i in range(n) if box[i]]; luecken = []
+    for i in range(da[0], da[-1] + 1):
+        if box[i] is None:
+            if luecken and luecken[-1][1] == i - 1: luecken[-1][1] = i
+            else: luecken.append([i, i])
     lst = {}
     for nm, z in pers.items():
         L, last = [], None
@@ -58,7 +64,7 @@ for cid, p in PR.items():
             L.append(z[i][:3] if nm != 'Z' else z[i][:3]); last = i
         lst[nm] = L
     tb = p['tapBild']; k = P[tb][str(ziel(tb))]; tap = [round((tb + 0.5) / fps, 4), round((k[5][0] + k[6][0] + k[11][0] + k[12][0]) / 4 / W, 4), round((k[5][1] + k[6][1] + k[11][1] + k[12][1]) / 4 / H, 4)]
-    out = dict(video=cid, fps=round(fps, 3), W=W, H=H, frames=n, target='Z', tap=tap, method=d['method'] + (' + ViTPose-L Vergleich' if vit else '') + ' + Sichtprüfung', persons=lst, box=box, poseFormat='halpe26 [x,y,sicherheit], unter 0,4 zählt nicht', pose=pose, unsicher=p.get('unsicher', []), notiz=p.get('notiz', ''))
+    out = dict(video=cid, fps=round(fps, 3), W=W, H=H, frames=n, target='Z', tap=tap, method=d['method'] + (' + ViTPose-L Vergleich' if vit else '') + ' + Sichtprüfung', persons=lst, box=box, poseFormat='halpe26 [x,y,sicherheit], unter 0,4 zählt nicht', pose=pose, unsicher=p.get('unsicher', []) + luecken, notiz=p.get('notiz', ''))
     if p.get('kontakte'): out['contacts'] = [dict(side=c['seite'], td=round(c['td'] / p.get('echteFps', fps), 5), to=round(c['to'] / p.get('echteFps', fps), 5), sicher=c.get('sicher', 'hoch')) for c in p['kontakte']]
     json.dump(out, open(os.path.join(DATEN, cid + '.ref.json'), 'w'), separators=(',', ':'))
     print(cid, n, 'Bilder, Ziel sichtbar', sum(b is not None for b in box), '| Personen', len(lst), f'| Modelle uneins {ab}/{anz}' if vit else '')

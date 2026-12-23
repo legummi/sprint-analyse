@@ -1,0 +1,7 @@
+{
+ "enugu_100b": {"ziel": [[43,0,80],[123,87,143]], "gleich": [[8,118,122],[1,119],[91,115,128],[9,124],[5,121]], "tapBild": 30, "unsicher": [[48,60],[81,87]], "notiz": "Ziel weißes Trikot. Läuft hinter Gelb und Grün vorbei."},
+ "enugu_100g": {"ziel": [[1,0,143]], "gleich": [[2,118],[5,139],[6,112,123],[7,168],[3,177]], "tapBild": 30, "unsicher": [[63,69],[132,173]], "notiz": "Ziel gelbes Trikot. Ab Bild 132 weitgehend von Grün verdeckt."},
+ "enugu_200b": {"ziel": [[3,0,113]], "tapBild": 45, "unsicher": [[22,31]], "notiz": "Ziel pinkes Trikot, von Orange verdeckt, später dicht vor Grün."},
+ "enugu_200g": {"ziel": [[17,0,71],[156,81,155]], "tapBild": 50, "unsicher": [[72,80],[84,91]], "notiz": "Ziel grünes Trikot, von Rot und Orange verdeckt."},
+ "zugwiderstand": {"ziel": [[1,0,86]], "tapBild": 15, "notiz": "Einzelner Läufer, entfernt sich von der Kamera."}
+}
