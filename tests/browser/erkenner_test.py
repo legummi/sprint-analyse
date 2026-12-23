@@ -21,14 +21,14 @@ JS = r'''async ({ id, ref, dets }) => {
   const buf = async (u) => new Uint8Array(await (await fetch(u)).arrayBuffer()); window.__m ??= {};
   const pose = window.__m.pose ??= await V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetBuffer: await buf('/models/pose_model.wasm'), delegate: 'GPU' }, runningMode: 'IMAGE', numPoses: 3, minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3 });
   for (const d of dets) window.__m[d] ??= await V.ObjectDetector.createFromOptions(fs, { baseOptions: { modelAssetBuffer: await buf('/modelle/' + d), delegate: 'GPU' }, runningMode: 'IMAGE', scoreThreshold: 0.2, maxResults: 40, categoryAllowlist: ['person'] });
-  const v = document.createElement('video'); v.muted = true; v.src = '/clips/' + id + '.mp4'; await new Promise((r) => { v.onloadeddata = r; });
+  const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(await (await fetch('/clips/' + id + '.mp4')).blob()); /* als Blob: der Testserver kann nicht springen (kein Range), sonst bliebe es bei Bild 0 */ await new Promise((r) => { v.onloadeddata = r; });
   const W = ref.W, H = ref.H, c = document.createElement('canvas'), x = c.getContext('2d'), out = { n: 0 }; const T = {}, add = (k, ok, ms) => { const o = out[k] ??= { ok: 0, ms: 0 }; o.ok += ok; o.ms += ms; };
   const iou = (a, b) => { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); if (w <= 0 || h <= 0) return 0; const i = w * h; return i / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i); };
   const uns = (i) => ref.unsicher.some(([a, b]) => i >= a && i <= b);
   const crop = (x0, y0, w, h, s) => { c.width = Math.round(w * s); c.height = Math.round(h * s); x.fillStyle = '#727272'; x.fillRect(0, 0, c.width, c.height); x.drawImage(v, -x0 * s, -y0 * s, W * s, H * s); return c; };
   for (let i = 0; i < ref.frames; i += 3) {
     const b = ref.box[i]; if (!b || uns(i)) continue; out.n++; const B = [b[0] * W, b[1] * H, b[2] * W, b[3] * H];
-    await new Promise((r) => { v.onseeked = r; v.currentTime = (i + 0.5) / ref.fps; });
+    await new Promise((r) => { v.onseeked = r; v.currentTime = (i + 0.5) / ref.fps; }); if (Math.abs(v.currentTime - (i + 0.5) / ref.fps) > 0.02) throw new Error('Springen im Video klappt nicht');
     for (const d of dets) {
       const run = (x0, y0, w, h, s) => window.__m[d].detect(crop(x0, y0, w, h, s)).detections.map((q) => { const g = q.boundingBox; return [x0 + g.originX / s, y0 + g.originY / s, x0 + (g.originX + g.width) / s, y0 + (g.originY + g.height) / s]; });
       let t = performance.now(), L = run(0, 0, W, H, Math.min(1, 640 / Math.max(W, H))); add(d + ' voll', L.some((q) => iou(q, B) >= 0.5), performance.now() - t);
