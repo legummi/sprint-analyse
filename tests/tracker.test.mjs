@@ -9,4 +9,7 @@ assert.deepEqual(zuordnen([[1, 2], [1.1, 5]]), [1, 0]); assert.deepEqual(zuordne
   const V = new Verfolger(30); V.setzeZiel(K(100, 100), 0, F(3)); V.neu(K(170, 100), 0, F(7)); for (let f = 1; f < 60; f++) { const r = V.schritt(f < 10 ? [q(100 - 5 * f, 100, 3), q(170 - 5 * f, 100, 7)] : [q(120, 100, 7)], f); if (f >= 10) assert.equal(r.zustand, 'verloren'); } }
 { // Kameraschwenk: große Sprünge im Bild, durch den Schwenk erklärt
   const V = new Verfolger(30); V.setzeZiel(K(100, 100), 0, F(3)); for (let f = 1; f < 20; f++) assert(V.schritt([q(100 + 45 * f, 100, 3)], f, [45, 0]).box); }
+{ // Lange Verdeckung, danach andere Größe und Lage: gleiche Kleidung wird wieder aufgenommen, fremde nicht, bei zwei gleich Gekleideten keine
+  const lauf = (nach) => { const V = new Verfolger(30); V.setzeZiel(K(100, 100), 0, F(3)); V.neu(K(300, 100), 0, F(7)); let r; for (let f = 1; f < 50; f++) r = V.schritt(f < 10 ? [q(100, 100, 3), q(300, 100, 7)] : f < 30 ? [q(300, 100, 7)] : [q(300, 100, 7), ...nach], f); return r; }, g = (x, k) => ({ box: K(x, 160, 150), score: 0.8, farbe: F(k) });
+  assert(lauf([g(520, 3)]).box, 'nicht wieder gefunden'); assert.equal(lauf([g(520, 9)]).zustand, 'verloren'); assert.equal(lauf([g(520, 3), g(700, 3)]).zustand, 'verloren'); }
 console.log('Tracker: alle Prüfungen bestanden');

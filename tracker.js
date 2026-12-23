@@ -33,7 +33,7 @@ class Spur {
 }
 
 export class Verfolger {
-  constructor(fps) { this.fps = fps; this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; }
+  constructor(fps) { this.fps = fps; this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; this.andere = new Map(); this.zurueck = 0; }
   // Zielperson beim Antippen festlegen
   setzeZiel(box, f, farbe) { const s = this.neu(box, f, farbe); this.ziel = s; this.zielFarbe = farbe ? farbe.slice() : null; return s; }
   neu(box, f, farbe) { const s = new Spur(++this.n, box, f, farbe); this.spuren.push(s); return s; }
@@ -53,10 +53,25 @@ export class Verfolger {
     }
     for (const q of hoch) if (!belegt.has(q)) this.neu(q.box, f, q.farbe);
     if (!Z) return { zustand: 'verloren', box: null };
-    if (!zielFund) return { zustand: 'verloren', box: null, fehlt: f - Z.f };
+    if (zielFund) { this.zurueck = this.zurueck > 0 ? this.zurueck - 1 : 0; for (const s of this.spuren) if (s !== Z && s.f === f && s.treffer >= 3) this.andere.set(s.id, s.farbe); }
+    else { const r = this.wiederfinden(f); if (!r) return { zustand: 'verloren', box: null, fehlt: f - Z.f }; zielFund = r; this.zurueck = 6; }
     const ueber = Math.max(0, ...funde.filter((o) => o !== zielFund).map((o) => iou(o.box, zielFund.box))), fremd = farbAbstand(this.zielFarbe, zielFund.farbe);
-    const unsicher = ueber > 0.45 || abstand2 < 0.08 || fremd > 0.62;
+    const unsicher = this.zurueck > 0 || ueber > 0.45 || abstand2 < 0.08 || fremd > 0.62;
     return { zustand: unsicher ? 'unsicher' : 'aktiv', box: zielFund.box, ueber, fremd };
+  }
+  // Nach einer Verdeckung: Lage und Größe sind dann oft nicht mehr vorhersagbar. Wieder aufgenommen wird nur eine Spur, die
+  // (1) erst nach dem Verlust entstanden ist, also nicht gleichzeitig mit der Zielperson zu sehen war, (2) mehrere Bilder lang besteht,
+  // (3) so gekleidet ist wie die Zielperson beim Antippen, und zwar klar ähnlicher als jede andere Person und als jeder zweite Kandidat.
+  // Passt mehr als eine Person, bleibt es bei "verloren".
+  wiederfinden(f) {
+    const Z = this.ziel, fehlt = f - Z.f; if (fehlt < 4 || !this.zielFarbe) return null;
+    const K = this.spuren.filter((s) => s !== Z && s.f === f && s.start > Z.f && s.treffer >= 3 && !this.andere.has(s.id)).map((s) => {
+      const fa = Math.min(farbAbstand(this.zielFarbe, s.farbe), farbAbstand(Z.farbe, s.farbe)), fremd = Math.min(1, ...[...this.andere.values()].map((q) => farbAbstand(q, s.farbe))), gr = Math.abs(Math.log(s.h / Z.h)), d = Math.hypot(s.x - Z.x, s.y - Z.y) / Math.max(s.h, Z.h);
+      return { s, fa, fremd, k: fa + 0.12 * gr + 0.02 * Math.min(d, 8), ok: fa < 0.4 && fa + 0.05 < fremd && gr < 0.9 };
+    }).sort((a, b) => a.k - b.k), b = K[0];
+    this.kandidaten = K.slice(0, 3).map((q) => [q.s.id, +q.fa.toFixed(2), +q.fremd.toFixed(2), +q.k.toFixed(2)]);
+    if (!b || !b.ok || (K[1] && K[1].k - b.k < 0.08)) return null;
+    this.spuren = this.spuren.filter((s) => s !== b.s); for (const k of ['x', 'y', 'w', 'h', 'v', 'vh', 'f', 'box', 'treffer']) Z[k] = b.s[k]; return { box: b.s.box, farbe: b.s.farbe };
   }
   kosten(s, q, f) {
     const c = mitte(q.box), h = hoehe(q.box), d = Math.hypot(c[0] - s.x, c[1] - s.y) / s.h, gr = Math.abs(Math.log(h / s.h)), fehlt = f - s.f, istZiel = s === this.ziel;

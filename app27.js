@@ -1047,10 +1047,10 @@ async function detectFramesNeu(erk, i0, n, fileFps, target, ctx, canvas, prog, t
     for (let k = k0 + dir, f = 1; k >= 0 && k < n; k += dir, f++) {
       if (state.cancel) return { frames, times, lanes };
       await seekTo(times[k]); const fehlt = f - 1 - Z.f, s = sw.messe(video, W, H, V.spuren.filter((q) => f - q.f < 3).map((q) => q.kasten()));
-      // Sichtbar: nur um die Person herum suchen. Verloren: Umgebung wächst, dazu regelmäßig das ganze Bild; nach 2 s seltener, das spart Zeit
-      let funde = []; if (fehlt < 2 * fileFps || f % 5 === 0) { funde = umgebung(erk, Z, fehlt, s); if (fehlt > 2 && f % 4 === 0) funde = doppelteWeg(funde.concat(erk.sucheUeberall(video, W, H))); }
+      // Sichtbar: nur um die Person herum suchen. Verloren: Umgebung wächst, dazu das ganze Bild; nach 3 s nur noch in jedem zweiten Fünferblock, das spart Zeit
+      let funde = []; if (fehlt < 3 * fileFps || f % 10 < 5) { funde = umgebung(erk, Z, fehlt, s); if (fehlt > 2) funde = doppelteWeg(funde.concat(erk.sucheUeberall(video, W, H))); }
       for (const q of funde) q.farbe = erk.farbe(video, q.box);
-      const r = V.schritt(funde, f, s); await fertig(k, r.box, r.zustand, funde, true);
+      const r = V.schritt(funde, f, s); await fertig(k, r.box, r.zustand, funde, true); if (!r.box && V.kandidaten) frames[k].kandidaten = V.kandidaten;
     }
   }
   return { frames, times, lanes };
@@ -1505,7 +1505,7 @@ $('diagBtn').onclick = () => {
   const data = { app: 'sprint-analyse-diagnose', v: 2, created: new Date().toISOString(), file: state.file ? state.file.name : '', fileFps: state.fileFps, i0Frame: state.i0Frame,
     W: state.W, H: state.H, personPt: state.personPt || null, personT: state.personT ?? null, times: state.frameTimes || null,
     opts: state.analysisOpts, steps: state.result.steps.length, contacts: state.result.contacts.map((c) => ({ i0: c.i0, i1: c.i1, side: c.side, td: c.td, to: c.to })),
-    states: state.frames.map((f) => f.zustand || (f.lm ? 'aktiv' : 'verloren')), kaesten: state.frames.map((f) => f.kaesten || null),
+    states: state.frames.map((f) => f.zustand || (f.lm ? 'aktiv' : 'verloren')), kaesten: state.frames.map((f) => f.kaesten || null), kandidaten: state.frames.map((f) => f.kandidaten || null),
     frames: state.frames.map((f) => f.lm || null), // volle Genauigkeit: schon gerundete Punkte verschieben einzelne Kontakte
     cand: state.frames.map((f) => (f.cand || []).map((c) => ({ src: c.src, lm: pts(c.lm) }))) };
   offerFile(`sprint-diagnose-${today()}.json`, JSON.stringify(data), 'application/json');
