@@ -9,5 +9,6 @@
  "kazan_start": {"ziel": [[2,0,17],[17,34,60]], "tapBild": 47, "unsicher": [[18,33]], "notiz": "Ziel weiß-rotes Trikot, zwischendurch hinter zwei Läufern. Halbbilder."},
  "kazan_gerade": {"ziel": [[2,0,17],[15,13,112],[38,136,146]], "tapBild": 60, "unsicher": [[113,135],[147,149]], "notiz": "Ziel dunkelgrünes Trikot, kreuzt mit Gelb."},
  "strasse_gruppe": {"ziel": [[3,0,119]], "tapBild": 45, "notiz": "Ziel weißes Shirt mit Weste, läuft links an der Kamera vorbei aus dem Bild."},
- "strasse_einzeln": {"ziel": [[1,0,83]], "tapBild": 40, "notiz": "Einzelner Läufer von vorn, klein."}
+ "strasse_einzeln": {"ziel": [[1,0,83]], "tapBild": 40, "notiz": "Einzelner Läufer von vorn, klein."},
+ "kurve_zeitlupe": {"ziel": [[1,0,499],[22,500,650]], "tapBild": 300, "notiz": "Zeitlupe, Doppelschritt = 100 Bilder, vermutlich 240 fps, nicht belegt. Zwei Laufprothesen."}
 }
