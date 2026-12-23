@@ -1,0 +1,10 @@
+# Testvideos und Einzelbilder bleiben lokal (Rechte, Privatsphäre)
+/tests/media/
+/tests/local/
+*.mp4
+*.mov
+*.webm
+*.ogv
+*.avi
+__pycache__/
+.DS_Store
