@@ -334,7 +334,7 @@ async function autoFindRunner(manual) {
       const t = (k + 0.5) / N * state.duration; await seekTo(t);
       if (tok !== autoTok) return;
       let ok = false, cnt = 0;
-      try { state.tsBase = (state.tsBase || 0) + 1; const r = lmk.detectForVideo(video, state.tsBase), poses = (r && r.landmarks) || []; cnt = poses.length; ok = poses.some((p) => bbox(p).h > 0.12); } catch {}
+      try { const r = lmk.detect(video), poses = (r && r.landmarks) || []; cnt = poses.length; ok = poses.some((p) => bbox(p).h > 0.12); } catch {}
       hits.push({ t, ok, cnt }); busy(`Suche dich im Video … ${Math.round((k + 1) / N * 100)} %`);
     }
   } catch { /* Modell nicht ladbar: dann wählt man den Ausschnitt eben selbst */ }
@@ -380,8 +380,8 @@ function setStep(n) {
 async function checkPeople() {
   if (state.personPt) return;
   try {
-    const lmk = await getLandmarker(() => {}); state.tsBase = (state.tsBase || 0) + 1;
-    const r = lmk.detectForVideo(video, state.tsBase); const k = ((r && r.landmarks) || []).length;
+    const lmk = await getLandmarker(() => {});
+    const r = lmk.detect(video); const k = ((r && r.landmarks) || []).length;
     if (k >= 2 && !state.personPt && state.step === 3) {
       state.multi = true; $('tapInfo').innerHTML = '<b style="color:var(--track)">Mehrere Personen im Bild.</b> Tippe auf dich, sonst kann die Erkennung zu jemand anderem springen.';
       setTap('person');
@@ -589,8 +589,7 @@ function refreshHurdleSeg(hd) { const sg = segmentAt(hd); hd.seg = sg; if (sg &&
 async function detectPersonAt(pt) {
   try {
     const lmk = await getLandmarker(() => {});
-    state.tsBase = (state.tsBase || 0) + 1;
-    const r = lmk.detectForVideo(video, state.tsBase); const p = pickPose((r && r.landmarks) || [], null, pt);
+    const r = lmk.detect(video); const p = pickPose((r && r.landmarks) || [], null, pt);
     return p ? p.map((q) => [q.x, q.y, q.visibility ?? 1]) : null;
   } catch { return null; }
 }
@@ -807,13 +806,15 @@ $('mdFile').addEventListener('change', async (e) => {
 });
 $('mdClear').onclick = async () => { try { await modelPut(null); } catch {} landmarkerPromise = null; modelInfo(); toast('Eingebautes Modell aktiv'); };
 modelInfo();
+// Einzelbild-Modus: Im Video-Modus merkt sich MediaPipe die letzte Körperlage im Bild. Weil hier Vollbild und wandernde Ausschnitte
+// abwechselnd durchlaufen, passte dieses Gedächtnis nie zum nächsten Bild. Das Verfolgen übernimmt die App selbst.
 async function getLandmarker(progress) {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
       const { FilesetResolver, PoseLandmarker } = await import('./vision_bundle.mjs');
       const fileset = { wasmLoaderPath: new URL('wasm/vision_wasm_internal.js', location.href).href, wasmBinaryPath: new URL('wasm/vision_wasm_internal.wasm', location.href).href };
       const make = async (buf) => {
-        const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: 'VIDEO', numPoses: 3, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 });
+        const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: 'IMAGE', numPoses: 3, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 });
         if (window.__forceCPU) return PoseLandmarker.createFromOptions(fileset, opts('CPU'));
         try { return await PoseLandmarker.createFromOptions(fileset, opts('GPU')); }
         catch { progress && progress('Grafikbeschleunigung nicht verfügbar – nutze CPU (langsamer)'); return PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
@@ -1028,13 +1029,12 @@ async function detectFrames(lmk, i0, n, fileFps, target, ctx, canvas, prog, targ
   let seen = [];
   const keep = (src, poses) => { for (const p of poses) seen.push({ src, lm: p.map((q) => [q.x, q.y, q.visibility ?? 1]) }); return poses; };
   const detect = (region, bright) => {
-    state.tsBase += 1;
     try {
-      if (!region) { const r = lmk.detectForVideo(video, state.tsBase); return keep('full', (r && r.landmarks) || []); }
+      if (!region) { const r = lmk.detect(video); return keep('full', (r && r.landmarks) || []); }
       const sx = region.x0 * W, sy = region.y0 * H, sw = region.w * W, sh = region.h * H, sc = 640 / Math.max(sw, sh);
       crop.width = Math.round(sw * sc); crop.height = Math.round(sh * sc);
       cctx.drawImage(video, sx, sy, sw, sh, 0, 0, crop.width, crop.height);
-      const r = lmk.detectForVideo(bright ? brighten(crop) : crop, state.tsBase);
+      const r = lmk.detect(bright ? brighten(crop) : crop);
       return keep(bright ? 'crop+' : 'crop', ((r && r.landmarks) || []).map((pose) => pose.map((p) => ({ x: region.x0 + p.x * region.w, y: region.y0 + p.y * region.h, z: p.z, visibility: p.visibility }))));
     } catch { return []; }
   };
@@ -1062,11 +1062,10 @@ async function detectFrames(lmk, i0, n, fileFps, target, ctx, canvas, prog, targ
   let kT = 0;
   if (target && targetT != null) kT = Math.max(0, Math.min(n - 1, Math.round(targetT * fileFps) - i0));
   const order = []; for (let k = kT; k < n; k++) order.push(k); for (let k = kT - 1; k >= 0; k--) order.push(k);
-  state.tsBase = (state.tsBase || 0) + 1e6;
   let prev = null, anchor = null, done = 0; const t0 = performance.now();
   for (const k of order) {
     if (state.cancel) break;
-    if (k === kT - 1) { prev = anchor; if (prev) { prev._vx = 0; prev._vy = 0; prev._lost = 0; } state.tsBase += 1e5; } // Rückwärts-Durchgang startet bei der angetippten Person
+    if (k === kT - 1) { prev = anchor; if (prev) { prev._vx = 0; prev._vy = 0; prev._lost = 0; } } // Rückwärts-Durchgang startet bei der angetippten Person
     await seekTo(times[k]);
     seen = [];
     let pose = findPose(prev, prev ? null : target);
@@ -2512,7 +2511,7 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
 [['vPlay', 0], ['vcPlay', 0], ['edPlay', 0], ['figPlay', 0]].forEach(([id]) => setPlay($(id), false));
 if (location.hash === '#selbsttest') (async () => {
   showView('hilfe'); const box = document.createElement('div'); box.className = 'notice'; box.textContent = 'Selbsttest läuft …'; document.querySelector('#v-hilfe').prepend(box);
-  try { const t0 = performance.now(); const l = await getLandmarker((t) => { box.textContent = t; }); const c = document.createElement('canvas'); c.width = 320; c.height = 240; c.getContext('2d').fillRect(0, 0, 320, 240); const r = l.detectForVideo(c, 1); box.textContent = `Selbsttest OK – Modell in ${((performance.now() - t0) / 1000).toFixed(1)} s geladen, Erkennung läuft (${r.landmarks.length} Personen im Testbild). Speicher: ${store.mode}.`; }
+  try { const t0 = performance.now(); const l = await getLandmarker((t) => { box.textContent = t; }); const c = document.createElement('canvas'); c.width = 320; c.height = 240; c.getContext('2d').fillRect(0, 0, 320, 240); const r = l.detect(c); box.textContent = `Selbsttest OK – Modell in ${((performance.now() - t0) / 1000).toFixed(1)} s geladen, Erkennung läuft (${r.landmarks.length} Personen im Testbild). Speicher: ${store.mode}.`; }
   catch (e) { box.className = 'notice err'; box.textContent = 'Selbsttest FEHLER: ' + (e && (e.message || e)); }
 })();
 window.__sprint = { state, store, runAnalysis, analyze, renderResult, finishResult, saveRun, openCheck, showScreen, autoTune, runAnalyze, keepRunner, renderRunners, snapRunner };
