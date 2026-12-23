@@ -23,5 +23,7 @@
  "kanto_m1_start": {"ziel": [[1, 0, 183]], "tapBild": 60, "unsicher": [[177, 194]], "notiz": "Grün-rot, Startnummer 10. Die 12 aus dem gleichen Verein trägt dieselbe Kleidung und läuft am Ende direkt davor."},
  "kanto_m1_ziel": {"ziel": [[2, 0, 299]], "tapBild": 230, "poseUnsicher": [[0, 30],[135, 180]], "notiz": "Grün-rot. Helfer und Kopf im Vordergrund verdecken zeitweise die Beine."},
  "gps_400_ziel": {"ziel": [[5, 1, 239]], "tapBild": 120, "unsicher": [[0, 8]], "poseUnsicher": [[84, 106],[144, 158]], "notiz": "Dunkelblaues Trikot. Pfosten und Lautsprecher davor, im Ziel gebückt."},
- "gps_hindernis_f": {"ziel": [[2, 3, 41],[4, 42, 161]], "tapBild": 100, "unsicher": [[0, 6],[41, 48]], "poseUnsicher": [[7, 12],[62, 78]], "notiz": "Türkise Hose. Springt über den Hindernisbalken direkt vor einem Helfer vorbei."}
+ "gps_hindernis_f": {"ziel": [[2, 3, 41],[4, 42, 161]], "tapBild": 100, "unsicher": [[0, 6],[41, 48]], "poseUnsicher": [[7, 12],[62, 78]], "notiz": "Türkise Hose. Springt über den Hindernisbalken direkt vor einem Helfer vorbei."},
+ "gps_hindernis_m": {"ziel": [[17, 38, 251]], "tapBild": 125, "unsicher": [[30, 40]], "poseUnsicher": [[41, 50],[96, 108]], "notiz": "Grünes Trikot. Hindernisbalken, Zelt davor, überholt am Ende das blaue Trikot."},
+ "berlin_hoch": {"ziel": [[181, 69, 138]], "tapBild": 104, "unsicher": [[66, 71],[136, 140]], "notiz": "Weißes Hemd, Sonnenbrille, in dichtem Feld. Nur Bild 69 bis 138 im Bild."}
 }
