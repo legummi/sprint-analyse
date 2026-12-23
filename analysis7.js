@@ -232,7 +232,7 @@ function removeBoneOutliers(P, V, n, flags) {
   for (const k of [13, 14, 15, 16]) for (let i = 0; i < n; i++) if (P[k][i] && V[k][i] < 0.35) { P[k][i] = null; removed++; }
   return removed;
 }
-export function prepareSeries(frames, W, H, fps, heightCm = 180, tilt = 0, legSwap = null, longSpikes = false) {
+export function prepareSeries(frames, W, H, fps, heightCm = 180, tilt = 0, legSwap = null, longSpikes = false, neu = false) {
   const n = frames.length;
   const { P, V } = rawPixels(frames, W, H);
   if (tilt) for (let k = 0; k < 33; k++) for (let i = 0; i < n; i++) if (P[k][i]) P[k][i] = rotatePt(P[k][i], tilt, W, H);
@@ -252,7 +252,7 @@ export function prepareSeries(frames, W, H, fps, heightCm = 180, tilt = 0, legSw
   }
   // Schwelle: was sich zwischen zwei Bildern physikalisch nicht hin- und zurückbewegen kann
   const spikes = removeSpikes(P, n, Math.max(0.06 * legPx, (12 * pxPerM) / fps), flags, longSpikes ? Math.max(2, Math.round(0.045 * fps)) : 2);
-  const boneOut = removeBoneOutliers(P, V, n, flags);
+  const boneOut = neu ? 0 : removeBoneOutliers(P, V, n, flags);
   const sigma = 0.015 * legPx; // typische Messunsicherheit (~1,3 cm)
   const maxGap = Math.max(2, Math.round(0.08 * fps));
   const S = [];
@@ -304,6 +304,11 @@ export function analyze(frames, opts) {
   const { fps, W, H } = opts;
   const dt = 1 / fps;
   const n = frames.length;
+  // Neue Erkennung (Bilder tragen einen Verfolgungs-Zustand): Person und Seiten sind schon verlässlich. Die Rettungsgriffe für das alte
+  // Modell (Beine nach Rhythmus tauschen, starre Knochenlängen, nur das längste Stück) machen die Pose dort nachweislich schlechter,
+  // siehe tests/BASELINE.md. Alte gespeicherte Läufe ohne Zustand rechnen wie bisher.
+  if (!('_neu' in opts)) opts = { ...opts, _neu: frames.some((f) => f && f.zustand) };
+  const neu = opts._neu, verloren = neu ? (opts._verloren || frames.map((f) => !f || !f.lm)) : null; if (neu) opts = { ...opts, _verloren: verloren };
   // Zu klein im Bild (weit weg): Die Körperpunkte sind dann zu ungenau für Kontakte und Winkel – diese Bilder nicht verwenden.
   if (!('_zn' in opts)) {
     const minPx = 0.03 * Math.max(W, H);
@@ -324,7 +329,7 @@ export function analyze(frames, opts) {
       if (!cur || jump > 0.12 || i - lastI > Math.max(6, 0.5 * opts.fps)) { cur = { a: i, b: i, n: 0 }; segs.push(cur); }
       cur.b = i; cur.n++; lastI = i;
     }
-    if (segs.length > 1) {
+    if (segs.length > 1 && !neu) {
       const best = segs.reduce((x, y) => (y.n > x.n ? y : x));
       frames = frames.map((f, i) => (f && f.lm && (i < best.a || i > best.b) ? { ...f, lm: null } : f));
       dropped += segs.filter((g) => g !== best).reduce((t, g) => t + g.n, 0);
@@ -341,7 +346,7 @@ export function analyze(frames, opts) {
     let { x1, y1, x2, y2 } = opts.laneLine; if (x2 < x1) [x1, y1, x2, y2] = [x2, y2, x1, y1];
     tilt = Math.atan2((y2 - y1) * H, (x2 - x1) * W); tiltSource = 'lane';
   } else if (Number.isFinite(opts.tilt)) { tilt = opts.tilt; tiltSource = opts.tilt ? 'auto' : 'none'; }
-  const P = prepareSeries(frames, W, H, fps, opts.heightCm, tilt, opts._legSwap || null, (opts._sidePass || 0) > 0);
+  const P = prepareSeries(frames, W, H, fps, opts.heightCm, tilt, opts._legSwap || null, (opts._sidePass || 0) > 0, neu);
   const at = (k, i) => P[k][i];
 
   // Laufrichtung: Zehen zeigen nach vorne (robust, auch bei mitschwenkender Kamera)
@@ -702,7 +707,7 @@ export function analyze(frames, opts) {
   // welches Bein wo sein muss: Im Stütz ist der Stützfuß der tiefere, im Flug ist der Fuß des nächsten Kontakts vorne.
   // Widerspricht die Erkennung dem über mehrere Bilder, hat sie die Beine vertauscht – dann werden die Beinpunkte
   // in diesen Bildern getauscht und alles neu berechnet. So bleiben Farben, Kontakte und Winkel beim selben Bein.
-  if ((opts._sidePass || 0) < 2 && contacts.length >= 3 && opts.sideFix !== false) {
+  if ((opts._sidePass || 0) < 2 && contacts.length >= 3 && opts.sideFix !== false && !neu) {
     const ev = new Array(n).fill(0), clamp = (v) => Math.max(-3, Math.min(3, v));
     const fl = contacts.map((c, k) => (contacts[k + 1] ? contacts[k + 1].i0 - c.i1 : NaN)), medFl = median(fl);
     contacts.forEach((c, k) => {
@@ -764,6 +769,9 @@ export function analyze(frames, opts) {
     const len = iEnd - i0 + 1;
     st.confidence = Math.max(0, Math.min(1, (vc ? vsum / vc : 0) * (1 - miss / len) * (1 - 0.6 * corr / len)));
     st.flags = [];
+    // Tracking-Lücke zwischen diesem und dem nächsten Kontakt: Flug- und Schrittzeit wären geraten
+    let weg = 0; if (neu) for (let i = i0; i < iEnd; i++) if (verloren[i]) weg++;
+    if (weg >= Math.max(2, 0.04 * fps)) { st.flags.push('Tracking dazwischen verloren'); st.include = false; st.flightMs = NaN; st.stepTimeMs = NaN; }
     if (!c.partial) {
       if (st.contactMs < 50) st.flags.push('Kontakt unrealistisch kurz');
       if (st.contactMs > 300) st.flags.push('Kontakt unrealistisch lang');
