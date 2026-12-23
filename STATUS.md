@@ -33,7 +33,8 @@ Zuletzt aktualisiert: 23.12.2026. Neue Session: diese Datei zuerst lesen, dann `
 
 ## Bekannte Schwächen
 
-- **Wichtigster Fehler:** `kanto_w1_ziel` springt nach einer Verdeckung unbemerkt auf eine andere Läuferin (166 von 300 Bildern falsch, 162 ohne Hinweis über alle Clips). `berlin_seite1` zeigt 25 Bilder lang einen fremden Läufer, obwohl die Zielperson gar nicht im Bild ist (immerhin als „unsicher“). Ursache: `wiederfinden()` in `tracker.js` verlangt nur ähnliche Farbe. War vorher kaum jemand anderes zu sehen, fehlt der Vergleich.
+- **Verwechslung nach Verdeckung: behoben in vier Clips, voller Lauf steht aus.** Wiederaufnahme nur noch in erreichbarer Entfernung (0,6 Körperhöhen + 2 je Sekunde) und am selben Bildrand, danach immer „unsicher“. In der App gemessen: `kanto_w1_ziel` falsche Person 55,3 → 0,3 %, `berlin_seite1` fremder Läufer 25 → 0 Bilder. Preis: `kanto_w1_ziel` richtig 41,7 → 27,0 %, `kanto_w2_ziel` 39,7 → 30,4 %, weil dort auch echte Wiederaufnahmen abgelehnt werden.
+- **Kameraschwenk wird auf glattem Rasen falsch geschätzt** (`Schwenk.messe` in `personen.js`): in `kanto_w1_ziel` Bild 254 bis 263 springt er von +105 auf -190 Pixel. Dadurch liegt die Vorhersage falsch und echte Wiederaufnahmen scheitern.
 - Farbe allein trennt nicht genug: Bei einer Schwelle, die 80 % der Zielbilder behält, liegen noch 16 % der Fremden darunter. Farbe nur aus Rumpf und Hose nach Pose ist nicht besser (15 %).
 - Lange Verdeckung (`enugu_100b`, `kanto_w2_ziel`, `kazan_start`): Person bleibt danach oft verloren. Gewollt vorsichtig, „Neu antippen“ füllt den Rest.
 - Rechenzeit: RTMPose-m braucht im Browser gut das Doppelte von RTMPose-s. Auf dem M2 etwa 0,18 s je Bild. Auf dem iPhone nicht getestet, `index.html#selbsttest` misst es.
@@ -43,7 +44,9 @@ Erledigt: „Sauberer Lauf“ bei zu wenig Schritten. Der Aufruf des MediaPipe-P
 
 ## Nächste Schritte
 
-1. Verfolgung: Wiederaufnahme zusätzlich an die mögliche Bewegung binden (Abstand zur vorhergesagten Lage in Körperhöhen je Sekunde, Kameraschwenk herausgerechnet) und nach Verlassen des Bildes über den Rand nur am selben Rand wieder zulassen. Zum schnellen Testen: `python tests/browser/funde.py` zeichnet Funde auf, `node tests/spur.mjs FUNDEORDNER --verlauf` spielt `tracker.js` damit ab. Auf dem Mac liegen schon Aufzeichnungen von fünf Clips in `ergebnisse/funde`, der Rest: `skripte/funde.sh`, je Clip ein eigener Browserstart (nach dem fünften Clip im selben Browser kam ein Fehler). Es gab eine Verbindungsunterbrechung, also zuerst nachsehen, was dort liegt.
+Wunsch des Nutzers: Die App soll „mitdenken“, ob eine Bewegung Sinn ergibt. Erster Versuch in `tests/BASELINE.md` (Laufrhythmus), Fortsetzung als Warnung und auf Material ab 120 fps.
+
+1. Kameraschwenk verbessern. Auf dem Mac rechnet `skripte/schwenk_ref.py` kleine Graubilder und die wahre Bewegung (ORB + RANSAC) nach `ergebnisse/schwenk` (Verbindung riss beim Start ab, zuerst nachsehen). Ideen: nur übernehmen, wenn das Minimum eindeutig ist, sonst den vorigen Schwenk weiterführen; Sprünge gegenüber dem vorigen Schwenk bestrafen. Lauf `s6` (Entwicklungsset mit neuer Verfolgung) prüfen: `ergebnisse/s6.log`. `node tests/spur.mjs` ist nur zum groben Vergleich brauchbar, die Aufzeichnungen enthalten am Anfang teils falsche Bilder.
 2. Danach alle Entwicklungsclips in der App messen, dann einmal das Prüfset für Schritt 2 und 3. Alte App auf den neuen Prüfclips messen (`--root app_basis`).
 3. Vergleichsvideos für die neuen Clips.
 4. Kontakte, sobald Material da ist. Prüfseite für etwa 20 Kontakte des Nutzers noch nicht gebaut.
