@@ -4,7 +4,7 @@ Zuletzt aktualisiert: 23.12.2026. Neue Session: diese Datei zuerst lesen, dann `
 
 ## Arbeitsweise (vom Nutzer festgelegt)
 
-- Arbeit auf Branch `tracking-v2`. Nach `main` erst nach seinem Okay. Schritte 2 bis 5 sind freigegeben, nicht nach jedem Schritt warten.
+- Arbeit auf Branch `tracking-v2`. Nach `main` erst nach seinem Okay. Zuletzt am 23.12.2026 auf seinen Wunsch nach `main` übernommen (Stand 13c5cef, davor live: 1cf83c2). Schritte 2 bis 5 sind freigegeben, nicht nach jedem Schritt warten.
 - Oberfläche und Funktionen erhalten: Personenauswahl, Kontakt-Editor, Export, gespeicherte Läufe.
 - Die ausgewählte Person nie automatisch durch eine andere ersetzen. Lieber „Tracking verloren“.
 - Bei Unsicherheit warnen statt raten. Schätzungen nie als Messung beschriften.
