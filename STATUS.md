@@ -1,44 +1,69 @@
 # Stand der Überarbeitung (Tracking, Pose, Bodenkontakte)
 
-Zuletzt aktualisiert: 15.11.2026. Neue Session: diese Datei zuerst lesen, dann `tests/BASELINE.md` und `tests/README.md`.
+Zuletzt aktualisiert: 23.12.2026. Neue Session: diese Datei zuerst lesen, dann `tests/BASELINE.md` und `tests/README.md`.
 
 ## Arbeitsweise (vom Nutzer festgelegt)
 
-- Bestehende Oberfläche und Funktionen erhalten: Personenauswahl, Kontakt-Editor, Export, gespeicherte Läufe (v2).
-- Die ausgewählte Person darf nie automatisch durch eine andere ersetzt werden. Lieber „Tracking verloren“ anzeigen.
-- Bei Unsicherheit Warnung statt geratener Werte. Schätzungen nie als Messung beschriften.
-- Jeden Schritt einzeln umsetzen, committen, auf `main` pushen und mit dem Testgerüst gegen die vorherige Version messen.
-- Nach jedem Schritt kurz berichten (geändert, gemessen, offen) und **auf das Okay des Nutzers warten**.
+- Arbeit auf Branch `tracking-v2`. Nach `main` erst nach seinem Okay. Schritte 2 bis 5 sind freigegeben, nicht nach jedem Schritt warten.
+- Oberfläche und Funktionen erhalten: Personenauswahl, Kontakt-Editor, Export, gespeicherte Läufe.
+- Die ausgewählte Person nie automatisch durch eine andere ersetzen. Lieber „Tracking verloren“.
+- Bei Unsicherheit warnen statt raten. Schätzungen nie als Messung beschriften.
+- Je Änderung eine Sache, alle Entwicklungsclips messen, nur behalten wenn es hilft. Prüfset nur am Ende eines Schritts. Keine Sonderregeln für einzelne Videos.
 - Antworten auf Deutsch, knapp und konkret.
 
 ## Fahrplan
 
 | # | Schritt | Status |
 | --- | --- | --- |
-| 1 | Kalibrierungs-Bug in `runAnalysis()`, Testgerüst, Diagnose-Export v2, Basiswerte | **fertig** (Commits 2e26e15, 76c8051) |
-| 2 | Landmarker trennen: Vollbild-Suche aller Personen und Ausschnitt-Verfeinerung der Zielperson (IMAGE-Modus) in getrennten Instanzen | **als Nächstes**, wartet auf Okay |
-| 3 | Multi-Person-Tracker (ByteTrack-Logik): Track IDs, Kalman, Hungarian (Abstand, IoU, Pose, Farbe), Zustände aktiv/unsicher/verloren, Anzeige anderer Personen, verlorene Abschnitte rot, neu antippen | offen |
-| 4 | Pose-Nachbearbeitung: Kalman mit Innovation-Gating, Fuß als starres Dreieck, Links/Rechts aus mehreren Hinweisen, Widersprüche markieren | offen |
-| 5 | Bodenkontakte: Zustandsmaschine mit Hysterese, Schwellen in m und m/s, Unsicherheit in ms, erst parallel zur alten Erkennung; ergänzte Kontakte nicht in Mittelwerte; `autoTune` schlägt Bildrate nur vor | offen |
-| 6 | Kennwerte: Vertikalkraft aus Schrittdauer/Kontaktzeit und Feder-Masse-Modell als Schätzung beschriftet; Tempo/Schrittlänge ohne Kalibrierung als Schätzung | offen |
-| 7 | Modell-Schnittstelle, Vergleich MediaPipe Full / Heavy / RTMPose Halpe26 | offen |
+| 0 | Clips, KI-Referenz, Messung, Basiswerte | erste 12 Clips **fertig**, Ziel 40 bis 60 |
+| 1 | Personensuche | **fertig**: EfficientDet-Lite0 im Ausschnitt, bei Verlust ganzes Bild in Kacheln |
+| 2 | Verfolgung mehrerer Personen | **fertig, Ziel verfehlt**: Prüfset 82 % statt 95 % |
+| 3 | Pose | Modell gewechselt (RTMPose-s). Offen: Ausreißer, Fußgeometrie, Links/Rechts |
+| 4 | Bodenkontakte: Zustandsmaschine parallel zur alten Erkennung | offen, **blockiert**: kein Referenzmaterial ab 120 fps |
+| 5 | Kennwerte als Schätzung beschriften | offen |
 
-Ausführliche Begründung: Bericht „Sprint-Analyse – Phase 1: Bestandsaufnahme & Konzept“ (Claude-Artefakt des Nutzers, Link beim Nutzer).
+## Aufbau (neu)
 
-## Wichtige Erkenntnisse aus Schritt 1
+- `personen.js`: Personensuche, Farbbild je Person, Pose je Kasten, Kameraschwenk. Gibt 33 Punkte im MediaPipe-Format aus, die Auswertung in `analysis7.js` ist unverändert.
+- `tracker.js`: Spuren, Zuordnung, Zustände aktiv/unsicher/verloren, Wiederaufnahme. Ohne Browser testbar.
+- `app27.js`: `detectFramesNeu()` verbindet beides. Der alte Weg über MediaPipe läuft nur noch mit selbst geladenem Modell oder wenn die neuen Modelle nicht laden.
+- `ort/`, `models/LIZENZEN.md`: Laufzeit und Lizenzen. Einmaliger Download etwa 45 MB (vorher 25).
 
-- **Problemvideo IMG_6246** (hochkant 1080×1920, 60 fps, Schwenk, zwei Läufer mit schwarzen Shirts, dahinter eine Frau): Für Läufer A liegt die App nur in 44 % der Bilder auf der richtigen Person (10 Identitätswechsel), für Läufer B in 4 % (ab 3,8 s verloren). Details in `tests/BASELINE.md`.
-- **MediaPipe findet im Vollbild dieses Hochkantvideos bis 2,5 s keine Person und danach immer nur eine**, obwohl zwei bis drei zu sehen sind. Für Schritt 2/3 deshalb Personensuche in Kacheln (überlappende Ausschnitte) oder einen anderen Detektor (z. B. RTMDet) einplanen.
-- Eine automatische Identitäts-Referenz über die Hosenfarbe ist unbrauchbar (misst bei Unschärfe Haut, hielt die Frau für Läufer B). Referenz deshalb über von Hand markierte Hüftpositionen (`tests/data/IMG_6246.ref.json`, alle 0,25 s).
-- Die gerundeten Punkte im alten Diagnose-Export verschoben einzelne Kontakte. Export v2 speichert die Zielpose in voller Genauigkeit; `tests/run-analysis.mjs` rechnet damit exakt dieselben Kontakte wie die App.
-- Testlauf im Headless-Chrome auf CPU dauert 12–17 Minuten pro Video (auf dem Gerät des Nutzers mit Grafikkarte deutlich schneller). Das Video selbst liegt nicht im Repo; es muss als H.264 vorliegen (siehe `tests/README.md`).
+## Bekannte Schwächen
+
+- Lange Verdeckung (`enugu_100b`, `kazan_start`): Person bleibt danach oft verloren. Gewollt vorsichtig, aber es fehlt ein „neu antippen“ für den Rest des Videos.
+- Einzelne Bilder liegen direkt vor einer Verdeckung noch ohne Hinweis auf der verdeckenden Person (4 Bilder je Set).
+- Gleiche Kleidung im Kreuzen ist kaum getestet.
+- Die Bewertung zeigt auch bei nur einem ausgewerteten Schritt „Sauberer Lauf“. Das ist irreführend (alt, noch nicht geändert).
+- Auf dem iPhone noch nicht getestet. Dafür misst `index.html#selbsttest` jetzt das Tempo je Bild.
+- Das MediaPipe-Paket versucht, einen Aufruf an `odml.pa.googleapis.com/v1/log` zu senden. Das Paket ist unverändert, Inhalt des Aufrufs nicht untersucht. Vor `main` klären, weil die App „läuft komplett im Browser“ verspricht.
+
+## Nächste Schritte
+
+1. Weitere Clips, Rohvideos liegen schon bereit: 400 m Hürden (`kanto_400h_*`: Start etwa 87 bis 94 s, Zielgerade etwa 136 bis 149 s), Laufband-Sprints `plos_laufband_s005` bis `s010`, Hindernislauf und 400 m `gps_*`, Marathon hochkant `berlin23_hoch`, seitlich `berlin22_*`.
+2. „Neu antippen“ nach einem Verlust, dann Pose-Nachbearbeitung.
+3. Kontakte, sobald Material da ist. Prüfseite für etwa 20 Kontakte des Nutzers noch nicht gebaut.
+4. Linkliste mit YouTube-Videos noch nicht begonnen.
+
+## Daten und Rechner
+
+- Mac des Nutzers (M2), Ordner `~/Projekte/sprint-daten`: `videos/roh`, `videos/clips`, `ergebnisse/ref` (volle KI-Referenz), `ergebnisse/<lauf>`, `vergleich` (Vergleichsvideos), `repo` (Klon), `app_basis` (alter Stand). Schreibende Befehle dort hat er am 23.12.2026 für diesen Ordner freigegeben.
+- Messen: `sh skripte/mess.sh NAME VERGLEICHSLAUF` im Datenordner, etwa 4 Minuten für das Entwicklungsset. Die Verbindung zum Mac bricht nach 115 s ab, Längeres über `skripte/bg.py` starten.
+
+## Datensätze
+
+| Datensatz | Ergebnis |
+| --- | --- |
+| BioCV (Uni Bath) | 200 fps mit Kraftmessplatten, auch Laufen. **Beste Quelle für Kontakte.** Nur auf Antrag beim Research Data Service |
+| AthletePose3D | Laufvideos laut Paper mit 120 fps. Nur nichtkommerzielle Forschung, Herunterladen gilt als Zustimmung: Entscheidung des Nutzers |
+| AthleticsPose | veröffentlicht keine Videos |
+| VideoRun2D | kein Download gefunden, müsste man anfragen |
+| SportsMOT | noch nicht geprüft |
+| Pexels | weist automatischen Zugriff ab |
+| Pixabay | noch nicht geprüft |
 
 ## Offene Fragen an den Nutzer
 
-- [ ] Welcher Läufer im Video IMG_6246 ist er, A (schwarze Hose) oder B (graue Hose)?
-- [ ] Weitere Testvideos: 5–8 mit mehreren Läufern (kreuzen, überdecken, ähnliche Kleidung), 5–10 für Bodenkontakte (möglichst 120/240 fps, zusammen ≥ 100 Kontakte), 1–2 Stativ mit zwei Markierungen bekannten Abstands.
-- [ ] Bodenkontakt-Referenz: Claude markiert die Kontakte Bild für Bild selbst; der Nutzer markiert zur Kontrolle bei einem Video etwa 10 Kontakte unabhängig. Noch nicht begonnen.
-- [ ] Öffentliche Datensätze zusätzlich ins Testgerüst einbauen? VideoRun2D (Sprint-Pose, von Hand markiert), SportsMOT (Tracking mit ähnlicher Kleidung). Noch nicht entschieden.
-- [ ] Okay für Schritt 2.
-
-Hinweis des Nutzers vom 15.11.: Er hat das Video nach Schritt 1 erneut analysiert, das Tracking war genauso schlecht. Das ist erwartet, Schritt 1 hat am Tracking nichts geändert.
+- [ ] BioCV beantragen, AthletePose3D-Bedingungen annehmen oder ablehnen
+- [ ] Tempo auf dem iPhone messen
+- [ ] IMG_6246 im Datenordner ablegen; welcher Läufer ist er, A oder B?
