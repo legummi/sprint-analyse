@@ -31,6 +31,8 @@ def main():
     ap.add_argument('--chrome', default='/usr/bin/google-chrome', help='Pfad zu Chrome; fehlt er, wird das Chromium von Playwright benutzt')
     ap.add_argument('--root', default=ROOT, help='Ordner der App (z. B. ein anderer Stand zum Vergleich)')
     ap.add_argument('--gpu', action='store_true', help='Grafikkarte benutzen')
+    ap.add_argument('--nachtippen', type=int, default=0, help='so oft nach einem Verlust neu antippen (Stelle aus --ref, Mitte der längsten Lücke)')
+    ap.add_argument('--ref', help='Referenz ID.ref.json für --nachtippen')
     a = ap.parse_args()
     serve(a.port, os.path.abspath(a.root))
     with sync_playwright() as p:
@@ -55,10 +57,23 @@ def main():
         pg.wait_for_function('window.__runErr || (window.__sprint.state.result && !document.getElementById("s-progress").classList.contains("on"))', timeout=30 * 60 * 1000, polling=1000)
         err = pg.evaluate('window.__runErr || null')
         if err: raise SystemExit('Analyse fehlgeschlagen: ' + err)
-        secs = time.time() - t0
+        secs = time.time() - t0; tipps = []
+        if a.nachtippen:
+            ref = json.load(open(a.ref)); uns = [any(x <= i <= y for x, y in ref['unsicher']) for i in range(ref['frames'])]
+            for _ in range(a.nachtippen):
+                da = pg.evaluate('window.__sprint.state.frames.map((f) => !!f.lm)'); L, i = [], 0
+                while i < len(da):  # Lücken, in denen die Person laut Referenz gut zu sehen ist
+                    if not da[i] and ref['box'][i] and not uns[i]:
+                        j = i
+                        while j + 1 < len(da) and not da[j + 1] and ref['box'][j + 1] and not uns[j + 1]: j += 1
+                        L.append((j - i + 1, i, j)); i = j
+                    i += 1
+                L = [q for q in L if q[0] >= 3 and not any(q[1] <= t <= q[2] for t in tipps)]
+                if not L: break
+                _, x, y = max(L); k = (x + y) // 2; b = ref['box'][k]; pg.evaluate('([k, x, y]) => { const s = window.__sprint; s.ed.frame = k; return s.neuAntippen({ x, y }); }', [k, (b[0] + b[2]) / 2, b[1] + 0.35 * (b[3] - b[1])]); tipps.append(k)
         pg.evaluate("document.getElementById('diagBtn').click()")
         data = json.loads(pg.eval_on_selector('#exportBox', 'e => e.value'))
-        data['harness'] = {'video': os.path.basename(a.video), 'tap': a.tap, 'camera': a.camera, 'seconds': round(secs, 1), 'gpu': pg.evaluate("(() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return null; const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'webgl2'; })()")}
+        data['harness'] = {'video': os.path.basename(a.video), 'tap': a.tap, 'camera': a.camera, 'seconds': round(secs, 1), 'nachgetippt': tipps, 'gpu': pg.evaluate("(() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return null; const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'webgl2'; })()")}
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
         with open(a.out, 'w') as f: json.dump(data, f)
         print(f'fertig in {secs:.0f} s, {sum(1 for x in data["frames"] if x)} von {len(data["frames"])} Bildern mit Pose, {len(data["contacts"])} Kontakte -> {a.out}')

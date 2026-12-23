@@ -2,6 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<!-- Alles bleibt auf dem Gerät: Verbindungen nur zur eigenen Seite. Sperrt auch die Nutzungsstatistik, die MediaPipe sonst an Google schickt. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -255,6 +257,9 @@
   .edbar::before, .edbar::after { content: ""; position: absolute; top: 5px; bottom: 5px; width: 4px; border-radius: 2px; background: rgba(255,255,255,.85); }
   .edbar::before { left: 2px; } .edbar::after { right: 2px; }
   .edtl .cur { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; }
+  .edtipp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: var(--fill); font-size: 14px; }
+  .edtipp[hidden] { display: none; } .edtipp .row { gap: 8px; } .tippt #edStage { outline: 3px solid var(--track); outline-offset: -3px; } .tippt #edCanvas { cursor: crosshair; } .tippt .edtl, .tippt .vfs-only { display: none !important; }
+  .vfs .edtipp { width: 100%; margin: 0; background: none; color: #fff; }
   .edmini { position: relative; height: 20px; margin-top: 6px; border-radius: 7px; background: var(--fill); overflow: hidden; cursor: pointer; }
   .edmini .c { position: absolute; top: 4px; bottom: 4px; border-radius: 2px; } .edmini .c.L { background: var(--left); } .edmini .c.R { background: var(--right); }
   .edmini .key { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #FFD60A; border-radius: 2px; pointer-events: none; }
@@ -921,7 +926,8 @@
           </div>
           <div class="edtl" id="edTL"><div class="edrow" data-side="L"><span class="lab">links</span></div><div class="edrow" data-side="R"><span class="lab">rechts</span></div><div class="cur" id="edCur"></div></div>
           <div class="edmini" id="edMini"></div>
-          <div class="vfs-only"><button class="btn sm" data-proxy="edAddL2">+ links</button><button class="btn sm" data-proxy="edAddR2">+ rechts</button><button class="btn sm" data-proxy="edDel2">Löschen</button><button class="btn sm" data-proxy="edUndo">Rückgängig</button></div>
+          <div class="edtipp" id="edTipp" hidden><span id="edTippTxt"></span><span class="row"><button class="btn sm" id="edLuecke">Nächste Lücke</button><button class="btn sm" id="edTippZu">Fertig</button></span></div>
+          <div class="vfs-only"><button class="btn sm" data-proxy="edAddL2">+ links</button><button class="btn sm" data-proxy="edAddR2">+ rechts</button><button class="btn sm" data-proxy="edDel2">Löschen</button><button class="btn sm" data-proxy="edUndo">Rückgängig</button><button class="btn sm" data-proxy="edNeu">Neu antippen</button></div>
           </div>
           <p class="hint small vfs-hide" style="margin:8px 2px 0">Oben: Ausschnitt um das aktuelle Bild, jeder Balken ist ein Bodenkontakt. Unten: der ganze Lauf – antippen zum Springen.</p>
         </div>
@@ -936,6 +942,11 @@
             <div class="row"><button class="btn tint sm grow" id="edAddL2">+ links ab hier</button><button class="btn tint sm grow" id="edAddR2">+ rechts ab hier</button></div>
             <div id="edSelBox" class="notice" hidden style="margin-top:12px"><div id="edSelInfo" style="margin-bottom:8px"></div><div class="row"><button class="btn sm grow" id="edSwap">Fuß tauschen</button><button class="btn sm grow" id="edDel2" style="color:var(--off)">Löschen</button></div></div>
             <div class="row" style="margin-top:12px"><button class="btn sm grow" id="edUndo" disabled>↶ Rückgängig</button><button class="btn sm grow" id="edAuto">Automatik</button></div>
+          </div>
+          <div class="card">
+            <h2 style="font-size:17px">Falsch oder gar nicht erkannt?</h2>
+            <p class="hint small" style="margin-top:4px">Tippe dich in einem Bild neu an. Von dort wirst du in beide Richtungen weiterverfolgt.</p>
+            <button class="btn tint sm" id="edNeu">Neu antippen</button>
           </div>
           <div class="card">
             <h2 style="font-size:17px">Bodenlinie</h2>

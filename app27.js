@@ -1023,17 +1023,38 @@ function personAnStelle(erk, pt) {
 }
 // Neue Verfolgung: Personen suchen, jede bekommt eine Spur (tracker.js), die Pose wird nur im Kasten der Zielperson bestimmt.
 // Ist die Zielperson weg, bleibt das Bild leer ("verloren"). Eine andere Person rückt nie nach.
+// Ein fertiges Bild: Pose im Kasten der Zielperson und Bodenlinie. Das Video steht schon auf dem Bild.
+async function poseBild(erk, box, zustand, funde) {
+  let lm = null; if (box) { const p = await erk.pose(video, state.W, state.H, box), rumpf = [11, 12, 23, 24].reduce((a, j) => a + p[j].visibility, 0) / 4; if (rumpf > 0.2) lm = p.map((q) => [q.x, q.y, q.visibility]); else zustand = 'verloren'; }
+  let fy = NaN; if (lm) { const ys = [29, 30, 31, 32].map((j) => lm[j]).filter((q) => q[2] > 0.3).map((q) => q[1]); if (ys.length) fy = Math.max(...ys); }
+  return { frame: { lm, zustand, box: lm ? box.map((v) => Math.round(v)) : null, cand: [], kaesten: funde.map((q) => q.box.map((v) => Math.round(v))) }, lane: detectLane(fy) };
+}
+const kastenUeber = (a, b) => { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return w > 0 && h > 0 ? w * h / Math.min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])) : 0; };
+function umgebung(erk, Z, fehlt, s) { // Personen rund um die vorhergesagte Lage
+  const W = state.W, H = state.H, kl = Math.min(W, H), a = Math.min(Math.max(2.6 * Z.h, 0.25 * kl) * (1 + 0.1 * Math.min(fehlt, 12)), 1.4 * kl), x = Z.x + Z.v[0] + s[0], y = Z.y + Z.v[1] + s[1], bw = Math.min(a, W), bh = Math.min(a, H); // Ausschnitt ins Bild schieben: graue Ränder stören den Detektor
+  return doppelteWeg(erk.suche(video, W, H, [Math.max(0, Math.min(W - bw, x - bw / 2)), Math.max(0, Math.min(H - bh, y - bh / 2)), bw, bh], 448).filter((q) => !q.rand));
+}
+// Verfolgung ab einem Startbild (Video steht darauf). Nachbarn bekommen schon hier eigene Spuren.
+function spurStart(erk, start, farbe0, fps) {
+  const V = new Verfolger(fps), sw = new Schwenk(); sw.messe(video, state.W, state.H, [start.box]);
+  const Z = V.setzeZiel(start.box, 0, farbe0); for (const q of umgebung(erk, Z, 0, [0, 0])) if (q.score >= 0.4 && !(kastenUeber(q.box, start.box) > 0.5)) V.neu(q.box, 0, erk.farbe(video, q.box));
+  return { V, Z, sw, fps };
+}
+function spurSchritt(erk, L, f) {
+  const { V, Z, sw, fps } = L, W = state.W, H = state.H, fehlt = f - 1 - Z.f, s = sw.messe(video, W, H, V.spuren.filter((q) => f - q.f < 3).map((q) => q.kasten()));
+  // Sichtbar: nur um die Person herum suchen. Verloren: Umgebung wächst, dazu das ganze Bild; nach 3 s nur noch in jedem zweiten Fünferblock, das spart Zeit
+  let funde = []; if (fehlt < 3 * fps || f % 10 < 5) { funde = umgebung(erk, Z, fehlt, s); if (fehlt > 2) funde = doppelteWeg(funde.concat(erk.sucheUeberall(video, W, H))); }
+  for (const q of funde) q.farbe = erk.farbe(video, q.box);
+  return { r: V.schritt(funde, f, s), funde };
+}
 async function detectFramesNeu(erk, i0, n, fileFps, target, ctx, canvas, prog, targetT) {
   const frames = new Array(n).fill(null).map(() => ({ lm: null, zustand: 'verloren' })), times = new Array(n), lanes = new Array(n).fill(null), W = state.W, H = state.H; state.enh = { tried: 0, used: 0 };
   for (let k = 0; k < n; k++) times[k] = Math.min(state.duration - 0.001, (i0 + k + 0.5) / fileFps);
-  const kT = target && targetT != null ? Math.max(0, Math.min(n - 1, Math.round(targetT * fileFps - 0.5) - i0)) : 0; let done = 0, start = null, k0 = kT; const t0 = performance.now(), kl = Math.min(W, H);
-  const fertig = async (k, box, zustand, funde, schau) => {
-    let lm = null; if (box) { const p = await erk.pose(video, W, H, box), rumpf = [11, 12, 23, 24].reduce((a, j) => a + p[j].visibility, 0) / 4; if (rumpf > 0.2) lm = p.map((q) => [q.x, q.y, q.visibility]); else zustand = 'verloren'; }
-    frames[k] = { lm, zustand, cand: [], kaesten: funde.map((q) => q.box.map((v) => Math.round(v))) }; done++;
-    let fy = NaN; if (lm) { const ys = [29, 30, 31, 32].map((j) => lm[j]).filter((q) => q[2] > 0.3).map((q) => q[1]); if (ys.length) fy = Math.max(...ys); } lanes[k] = detectLane(fy);
-    if (ctx && schau && (done % 3 === 0 || done === n)) { ctx.drawImage(video, 0, 0, canvas.width, canvas.height); drawPose(ctx, lm, canvas.width, canvas.height); }
-    if (done % 3 === 0 || done === n) { const el = (performance.now() - t0) / 1000; prog(`Bild ${done} von ${n}, noch etwa ${Math.ceil(el / done * (n - done))} s${zustand === 'verloren' ? ', Person gerade nicht zu sehen' : ''}`, done / n); await sleep(0); }
-    return lm;
+  const kT = target && targetT != null ? Math.max(0, Math.min(n - 1, Math.round(targetT * fileFps - 0.5) - i0)) : 0; let done = 0, start = null, k0 = kT; const t0 = performance.now();
+  const fertig = async (k, box, zustand, funde) => {
+    const q = await poseBild(erk, box, zustand, funde); frames[k] = q.frame; lanes[k] = q.lane; done++;
+    if (ctx && (done % 3 === 0 || done === n)) { ctx.drawImage(video, 0, 0, canvas.width, canvas.height); drawPose(ctx, q.frame.lm, canvas.width, canvas.height); }
+    if (done % 3 === 0 || done === n) { const el = (performance.now() - t0) / 1000; prog(`Bild ${done} von ${n}, noch etwa ${Math.ceil(el / done * (n - done))} s${q.frame.zustand === 'verloren' ? ', Person gerade nicht zu sehen' : ''}`, done / n); await sleep(0); }
   };
   // Startbild: die angetippte Person, ohne Antippen die größte (dann ab dem ersten Bild mit einer Person)
   for (let k = kT; k < n; k++) {
@@ -1044,23 +1065,38 @@ async function detectFramesNeu(erk, i0, n, fileFps, target, ctx, canvas, prog, t
   if (!start) return { frames, times, lanes };
   const farbe0 = erk.farbe(video, start.box);
   for (const dir of [1, -1]) {
-    await seekTo(times[k0]); const V = new Verfolger(fileFps), sw = new Schwenk(); sw.messe(video, W, H, [start.box]);
-    // Nachbarn schon im Startbild als eigene Spuren anlegen
-    const Z = V.setzeZiel(start.box, 0, farbe0); for (const q of umgebung(erk, Z, 0, [0, 0])) if (q.score >= 0.4 && !gleich(q.box, start.box)) V.neu(q.box, 0, erk.farbe(video, q.box));
-    if (dir === 1) await fertig(k0, start.box, 'aktiv', [start], true);
+    await seekTo(times[k0]); const L = spurStart(erk, start, farbe0, fileFps);
+    if (dir === 1) await fertig(k0, start.box, 'aktiv', [start]);
     for (let k = k0 + dir, f = 1; k >= 0 && k < n; k += dir, f++) {
       if (state.cancel) return { frames, times, lanes };
-      await seekTo(times[k]); const fehlt = f - 1 - Z.f, s = sw.messe(video, W, H, V.spuren.filter((q) => f - q.f < 3).map((q) => q.kasten()));
-      // Sichtbar: nur um die Person herum suchen. Verloren: Umgebung wächst, dazu das ganze Bild; nach 3 s nur noch in jedem zweiten Fünferblock, das spart Zeit
-      let funde = []; if (fehlt < 3 * fileFps || f % 10 < 5) { funde = umgebung(erk, Z, fehlt, s); if (fehlt > 2) funde = doppelteWeg(funde.concat(erk.sucheUeberall(video, W, H))); }
-      for (const q of funde) q.farbe = erk.farbe(video, q.box);
-      const r = V.schritt(funde, f, s); await fertig(k, r.box, r.zustand, funde, true); if (!r.box && V.kandidaten) frames[k].kandidaten = V.kandidaten;
+      await seekTo(times[k]); const { r, funde } = spurSchritt(erk, L, f); await fertig(k, r.box, r.zustand, funde); if (!r.box && L.V.kandidaten) frames[k].kandidaten = L.V.kandidaten;
     }
   }
-  return { frames, times, lanes };
-  function umgebung(e, Z, fehlt, s) { const a = Math.min(Math.max(2.6 * Z.h, 0.25 * kl) * (1 + 0.1 * Math.min(fehlt, 12)), 1.4 * kl), x = Z.x + Z.v[0] + s[0], y = Z.y + Z.v[1] + s[1]; const bw = Math.min(a, W), bh = Math.min(a, H); // Ausschnitt ins Bild schieben: graue Ränder stören den Detektor
-    return doppelteWeg(e.suche(video, W, H, [Math.max(0, Math.min(W - bw, x - bw / 2)), Math.max(0, Math.min(H - bh, y - bh / 2)), bw, bh], 448).filter((q) => !q.rand)); }
-  function gleich(a, b) { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return w > 0 && h > 0 && w * h > 0.5 * Math.min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])); }
+  return { frames, times, lanes, k0 };
+}
+// Neu antippen: Der Nutzer zeigt in Bild k0, wo er wirklich ist. Von dort wird in beide Richtungen verfolgt, bis die Spur auf ein Stück trifft,
+// das schon stimmt. Gefüllt werden nur Lücken. War im angetippten Bild jemand anderes markiert, wird auch dieses falsche Stück ersetzt,
+// aber nie über ein Bild hinaus, das der Nutzer selbst angetippt hat (fest).
+// Ergebnis: { frames, lanes, neu } mit neuen Feldern (die alten bleiben für „Rückgängig“ erhalten) oder { grund }.
+async function neuVerfolgen(erk, k0, pt, fest, prog) {
+  const alt = state.frames, times = state.frameTimes, n = alt.length, fps = state.fileFps || 30, W = state.W, H = state.H;
+  const kasten = (F) => { if (F.box) return F.box; if (!F.lm) return null; const q = F.lm.filter((v) => v[2] > 0.3), xs = q.map((v) => v[0] * W), ys = q.map((v) => v[1] * H); return q.length > 5 ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] : null; };
+  const gleich = (F, b) => { const a = kasten(F); if (!a) return false; const u = kastenUeber(a, b), g = (a[3] - a[1]) / (b[3] - b[1]); return u > 0.6 && g > 0.6 && g < 1.7 && Math.abs(a[0] + a[2] - b[0] - b[2]) / 2 < 0.2 * (b[3] - b[1]); };
+  await seekTo(times[k0]); const start = personAnStelle(erk, pt); if (!start) return { grund: 'leer' };
+  if (alt[k0].lm && gleich(alt[k0], start.box)) return { grund: 'schon' };
+  const falsch = !!alt[k0].lm, frames = alt.slice(), lanes = (state.laneDet || new Array(n).fill(null)).slice(), farbe0 = erk.farbe(video, start.box), neu = [];
+  const setze = async (k, box, z, funde) => { const q = await poseBild(erk, box, z, funde); frames[k] = q.frame; lanes[k] = q.lane; neu.push(k); if (neu.length % 3 === 0) { prog(`${neu.length} Bilder neu verfolgt`, null, q.frame.lm); await sleep(0); } };
+  for (const dir of [1, -1]) {
+    await seekTo(times[k0]); const L = spurStart(erk, start, farbe0, fps); if (dir === 1) await setze(k0, start.box, 'aktiv', [start]);
+    let ersetzen = falsch; // solange das falsche Stück zusammenhängt
+    for (let k = k0 + dir, f = 1; k >= 0 && k < n; k += dir, f++) {
+      if (state.cancel) return { grund: 'abbruch' };
+      if (!alt[k].lm) ersetzen = false; if (alt[k].lm && (!ersetzen || fest.has(k))) break;
+      await seekTo(times[k]); const { r, funde } = spurSchritt(erk, L, f); if (r.box && alt[k].lm && gleich(alt[k], r.box)) break;
+      await setze(k, r.box, r.zustand, funde);
+    }
+  }
+  return { frames, lanes, neu: neu.sort((a, b) => a - b), erkannt: neu.filter((k) => frames[k].lm).length, falsch };
 }
 async function detectFrames(lmk, i0, n, fileFps, target, ctx, canvas, prog, targetT) {
   if (lmk instanceof Erkenner) return detectFramesNeu(lmk, i0, n, fileFps, target, ctx, canvas, prog, targetT);
@@ -1166,8 +1202,8 @@ async function runAnalysis() {
   let lmk;
   try { lmk = await getLandmarker((t) => setProgress(t)); }
   catch (e) { showScreen('s-setup'); $('setupMsg').innerHTML = `<div class="notice err">Das Erkennungsmodell konnte nicht geladen werden (${esc(e.message || e)}). Seite neu laden oder Chrome/Safari verwenden.</div>`; return; }
-  const { frames, times, lanes } = await detectFrames(lmk, i0, n, fileFps, state.personPt, canvas.getContext('2d'), canvas, setProgress, state.personT);
-  state.laneDet = lanes;
+  const { frames, times, lanes, k0 } = await detectFrames(lmk, i0, n, fileFps, state.personPt, canvas.getContext('2d'), canvas, setProgress, state.personT);
+  state.laneDet = lanes; state.anker = state.personPt && k0 != null ? [k0] : [];
   state.tiltKeys = (state.camera === 'pan' && state.lane.length === 2 && state.markT != null) ? [{ i: Math.max(0, Math.min(n - 1, Math.round(state.markT * fileFps) - i0)), a: laneTilt() * Math.PI / 180, y: (state.lane[0].y + state.lane[1].y) / 2 }] : [];
   if (state.cancel) { showScreen('s-setup'); return; }
   const fps = parseNum($('fps').value) || fileFps;
@@ -1213,7 +1249,7 @@ const slowK = () => Math.max(1, ((state.analysisOpts && state.analysisOpts.fps) 
 // Abspieltempo bezogen auf die echte Geschwindigkeit (1 = so schnell wie in Wirklichkeit, auch bei Zeitlupen-Videos)
 function setRate(real) { const want = Math.max(0.0625, Math.min(16, real * slowK())); for (const v of [want, Math.min(want, 8), Math.min(want, 4), Math.min(want, 2), 1]) { try { video.playbackRate = v; if (Math.abs(video.playbackRate - v) < 0.01) return; } catch {} } }
 // Mehrere Läufer aus demselben Video: jeder wird einzeln verfolgt und ausgewertet, im Ergebnis schaltet man um
-const RK = ['frames', 'frameTimes', 'i0Frame', 'analysisOpts', 'result', 'laneDet', 'tiltKeys', 'manualGL', 'hSel', 'resPhase', 'phaseAuto', 'savedId', 'dirty', 'marks', 'markPos', 'rx', 'personPt', 'personT', 'personPose'];
+const RK = ['frames', 'frameTimes', 'i0Frame', 'analysisOpts', 'result', 'laneDet', 'tiltKeys', 'manualGL', 'hSel', 'resPhase', 'phaseAuto', 'savedId', 'dirty', 'marks', 'markPos', 'rx', 'personPt', 'personT', 'personPose', 'anker'];
 const snapRunner = () => Object.fromEntries(RK.map((k) => [k, state[k]]));
 function keepRunner() { if (state.runners && state.runners.length) state.runners[state.runnerIdx || 0] = snapRunner(); }
 function switchRunner(k) {
@@ -1289,7 +1325,7 @@ function showPane(v) {
   clearFocus();
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'p-' + v));
   if (v === 'check') { setupVC(); }
-  if (v === 'edit') setupEdit(); else edStop();
+  if (v !== 'edit' && ed.tipp) tippModus(false); if (v === 'edit') setupEdit(); else edStop();
   if (v === 'figure') setupFigure(); else if (player) player.pause();
   if (v === 'curves') renderCurves();
   if (v === 'kino') setupKino();
@@ -1297,6 +1333,7 @@ function showPane(v) {
 }
 const sumNow = () => summarize(state.result);
 $('resNotices').addEventListener('click', (e) => {
+  if (e.target.closest('[data-neutipp]')) { e.preventDefault(); resTabs.set('edit'); showPane('edit'); tippModus(true); return; }
   const a = e.target.closest('[data-refps]'), b = e.target.closest('[data-remode]');
   if (a) { e.preventDefault(); const f = +a.dataset.refps; try { $('fps').value = String(f); } catch {} edRecompute({ fps: f }, `Mit ${f} fps neu berechnet`, null); }
   if (b) { e.preventDefault(); edRecompute({ mode: b.dataset.remode, hurdles: [] }, 'Als Sprint ausgewertet', null); }
@@ -1307,14 +1344,14 @@ function renderResult() {
   $('openSave').textContent = state.savedId ? (state.dirty ? 'Änderungen speichern' : 'Gespeichert ✓') : 'Speichern';
   $('phaseNoteWrap').textContent = `(jetzt: ${phaseName(phase)}${state.phaseAuto ? ', automatisch erkannt' : ''})`;
   const tiltTxt = r.tiltSource === 'frames' ? `Neigung je Bild über die Bahnlinien ausgeglichen (Linie in ${fmt((r.laneHit || 0) * 100)} % der Bilder gefunden)` : r.tiltSource === 'lanes' ? `Neigung ${fmt(r.tilt * 180 / Math.PI, 1)}° über erkannte Bahnlinien ausgeglichen` : r.tiltSource === 'lane' ? `Neigung ${fmt(r.tilt * 180 / Math.PI, 1)}° per Bahnlinie ausgeglichen` : r.tiltSource === 'auto' ? `Neigung ${fmt(r.tilt * 180 / Math.PI, 1)}° automatisch ausgeglichen` : '';
-  $('resMeta').textContent = [state.file && state.file.name, `${sum.steps} Schritte`, `${o.fps} fps`, tiltTxt, r.scaleSource === 'calib' ? 'Längen über Markierungen' : ''].filter(Boolean).join(', ');
+  $('resMeta').textContent = [state.file && state.file.name, `${sum.steps} ${sum.steps === 1 ? 'Schritt' : 'Schritte'}`, `${o.fps} fps`, tiltTxt, r.scaleSource === 'calib' ? 'Längen über Markierungen' : ''].filter(Boolean).join(', ');
   // Hinweise zur Qualität
   const notes = [];
   if (r.quality.detectedPct < 80) notes.push(['warn', `Du wurdest nur in ${fmt(r.quality.detectedPct)} % der Bilder erkannt. Ganzer Körper im Bild und mehr Licht machen die Werte sicherer.`]);
   { // Verfolgung: verlorene und unsichere Abschnitte offen nennen, nichts davon wird ersetzt
     const ab = (z) => zustandsBereiche(z).filter(([a, b]) => b - a + 1 >= Math.max(2, 0.08 * o.fps)), zeit = (L) => L.slice(0, 5).map(([a, b]) => `${fmt(a / o.fps, 2)}–${fmt((b + 1) / o.fps, 2)} s`).join(', ') + (L.length > 5 ? ' …' : ''), v = ab('verloren'), u = ab('unsicher');
-    if (v.length) notes.unshift(['warn', `Tracking verloren: ${zeit(v)}. Dort warst du verdeckt oder nicht im Bild. Es wurde niemand anderes eingesetzt, diese Abschnitte fehlen in der Auswertung.`]);
-    if (u.length) notes.push(['warn', `Tracking unsicher: ${zeit(u)}. Dort warst du dicht bei jemand anderem. Prüfe diese Stellen im Video-Check.`]);
+    if (v.length) notes.unshift(['warn', `Tracking verloren: ${zeit(v)}. Dort warst du verdeckt oder nicht im Bild. Es wurde niemand anderes eingesetzt, diese Abschnitte fehlen in der Auswertung.`, kannNeuTippen() ? 'neutipp' : null]);
+    if (u.length) notes.push(['warn', `Tracking unsicher: ${zeit(u)}. Dort warst du dicht bei jemand anderem. Prüfe diese Stellen. Ist dort jemand anderes markiert, tippe dich neu an.`, kannNeuTippen() && !v.length ? 'neutipp' : null]);
   }
   if (sum.steps < 2) notes.push(['warn', 'Zu wenige vollständige Schritte. Ausschnitt verlängern oder prüfen, ob die Füße immer im Bild sind.']);
   const lim = r.limits || {};
@@ -1330,11 +1367,12 @@ function renderResult() {
   if (r._enh && r._enh.tried > 0.12 * r._enh.n) notes.push(['warn', `In ${Math.round(100 * r._enh.tried / r._enh.n)} % der Bilder waren die Füße schwer zu erkennen, meist wegen dunklem Hintergrund oder dunklen Schuhen. ${r._enh.used ? `Bei ${r._enh.used} Bildern hat Aufhellen geholfen. ` : ''}Prüfe die Kontakte unter „Im Video“.`]);
   const fl = r.steps.filter((s) => s.flags && s.flags.length && !s.partial);
   if (fl.length) notes.push(['warn', `${fl.length} Schritt(e) sehen unplausibel aus und sollten im Video-Check geprüft werden.`]);
-  const noteHtml = ([c, t, act]) => `<div class="notice ${c}">${esc(t)}${act === 'camfix' ? ' <a href="#" id="camFix"><b>Auf „schwenkt mit“ umstellen ›</b></a>' : ''}</div>`;
+  const neuLink = (act) => (act === 'neutipp' ? ' <a href="#" data-neutipp><b>Neu antippen ›</b></a>' : '');
+  const noteHtml = ([c, t, act]) => `<div class="notice ${c}">${esc(t)}${act === 'camfix' ? ' <a href="#" id="camFix"><b>Auf „schwenkt mit“ umstellen ›</b></a>' : ''}${neuLink(act)}</div>`;
   const warnN = notes.filter((x) => x[0] === 'warn'), infoN = notes.filter((x) => x[0] !== 'warn');
   const autoHtml = (r._auto || []).map((a) => a.kind === 'fps' ? `<div class="notice">Bildrate automatisch auf <b>${a.now} fps</b> gestellt. Mit ${a.old} fps wären es ${fmt(a.cad, 1)} Schritte pro Sekunde, das schafft niemand. <a href="#" data-refps="${a.old}"><b>Zurück auf ${a.old} ›</b></a></div>` : a.kind === 'hurdle' ? `<div class="notice">${a.n === 1 ? 'Eine Hürde' : a.n + ' Hürden'} erkannt und als Hürdenlauf ausgewertet. <a href="#" data-remode="sprint"><b>Als Sprint auswerten ›</b></a></div>` : '').join('')
     + (Number.isFinite(sum.cadenceHz) && sum.cadenceHz < 2.4 && o.fps <= 60 ? `<div class="notice warn">Nur ${fmt(sum.cadenceHz, 1)} Schritte pro Sekunde. In Zeitlupe gefilmt? <a href="#" data-refps="120"><b>120 fps</b></a> · <a href="#" data-refps="240"><b>240 fps</b></a></div>` : '');
-  $('resNotices').innerHTML = autoHtml + (warnN.length > 1 ? `<div class="notice warn"><b>Zur Aufnahme</b><ul style="margin:6px 0 0;padding-left:18px">${warnN.map(([, t]) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : warnN.map(noteHtml).join('')) + (infoN.length ? `<details class="more"><summary>Hinweise zur Auswertung (${infoN.length})</summary>${infoN.map(noteHtml).join('')}</details>` : '') + '<p class="hint small" style="margin:6px 2px 12px">Fehlt ein Schritt? <a href="#" id="goEdit"><b>Selbst korrigieren ›</b></a></p>';
+  $('resNotices').innerHTML = autoHtml + (warnN.length > 1 ? `<div class="notice warn"><b>Zur Aufnahme</b><ul style="margin:6px 0 0;padding-left:18px">${warnN.map(([, t, act]) => `<li>${esc(t)}${neuLink(act)}</li>`).join('')}</ul></div>` : warnN.map(noteHtml).join('')) + (infoN.length ? `<details class="more"><summary>Hinweise zur Auswertung (${infoN.length})</summary>${infoN.map(noteHtml).join('')}</details>` : '') + '<p class="hint small" style="margin:6px 2px 12px">Fehlt ein Schritt? <a href="#" id="goEdit"><b>Selbst korrigieren ›</b></a></p>';
   const cf = $('camFix'); if (cf) cf.onclick = (e) => { e.preventDefault(); edRecompute({ camera: 'pan' }, 'Auf „schwenkt mit“ umgestellt'); };
   const ge = $('goEdit'); if (ge) ge.onclick = (e) => { e.preventDefault(); resTabs.set('edit'); showPane('edit'); };
   renderRunners();
@@ -1370,7 +1408,7 @@ function renderOverview(sum, phase) {
       <div class="t">${esc(shortLabel(k))}: <span class="v">${fmt(sum[k], m.digits)} ${esc(m.unit)}</span> <span class="hint small">Richtwert ${e.ref.lo}–${e.ref.hi}</span></div>
       ${e.ref[e.side] ? `<div class="tip">${esc(e.ref[e.side])}</div>` : '<div style="height:6px"></div>'}
       <button class="btn tint sm" data-show="${k}">Im Video zeigen</button></div></div>`;
-  }).join('') : `<div class="finding"><div class="bar" style="background:var(--good)"></div><div><div class="t">Alles mit Richtwert liegt im grünen Bereich.</div><div class="tip">Vergleiche trotzdem deine Läufe untereinander – dort siehst du Fortschritte am besten.</div></div></div>`;
+  }).join('') : !bewertbar(sum, phase) ? `<div class="finding"><div class="bar" style="background:var(--sep)"></div><div><div class="t">Noch keine Bewertung möglich.</div><div class="tip">${sum.steps < 3 ? 'Dafür braucht es mindestens drei ausgewertete Schritte.' : 'Für die messbaren Werte dieser Aufnahme gibt es keinen Richtwert. In Zeitlupe und von der Seite gefilmt geht mehr.'}</div></div></div>` : `<div class="finding"><div class="bar" style="background:var(--good)"></div><div><div class="t">Alles mit Richtwert liegt im grünen Bereich.</div><div class="tip">Vergleiche trotzdem deine Läufe untereinander – dort siehst du Fortschritte am besten.</div></div></div>`;
   $('findings').onclick = (e) => { const b = e.target.closest('[data-show]'); if (b) openCheck(b.dataset.show); };
   const fixed = state.analysisOpts.camera === 'fixed';
   const spOk = !(Number.isFinite(sum.speedMs) && (sum.speedMs > 12.5 || sum.speedMs < 0.5));
@@ -1439,6 +1477,8 @@ $('hurdleInfo').addEventListener('click', (e) => {
 });
 
 
+// Loben oder kritisieren nur mit Grundlage: mindestens drei Schritte und drei Werte mit Richtwert
+const bewertbar = (sum, phase) => sum.steps >= 3 && Object.keys(REF[phase] || {}).filter((k) => ['good', 'near', 'off'].includes(evaluate(k, sum[k], phase).status)).length >= 3;
 // Kurz gesagt: das Ergebnis in zwei, drei Sätzen
 function renderSummary(sum, phase, items, cats) {
   const el = $('resSummary'); if (!el) return;
@@ -1446,8 +1486,8 @@ function renderSummary(sum, phase, items, cats) {
   const st = cats.map((c) => ({ c, ...areaStats(c, sum, phase) })).filter((x) => x.n);
   const best = st.slice().sort((a, b) => b.good / b.n - a.good / a.n || b.n - a.n)[0];
   const top = items[0];
-  const head = !top ? 'Sauberer Lauf – alles mit Richtwert im grünen Bereich' : top.e.status === 'off' ? `Größter Hebel: ${shortLabel(top.k)}` : `Fast alles passt – Feinschliff bei ${shortLabel(top.k)}`;
-  const ps = [`${sum.steps} Schritte ausgewertet, bewertet als ${phaseName(phase)}.`];
+  const head = !bewertbar(sum, phase) ? 'Noch keine Bewertung möglich' : !top ? 'Sauberer Lauf – alles mit Richtwert im grünen Bereich' : top.e.status === 'off' ? `Größter Hebel: ${shortLabel(top.k)}` : `Fast alles passt – Feinschliff bei ${shortLabel(top.k)}`;
+  const ps = [`${sum.steps} ${sum.steps === 1 ? 'Schritt' : 'Schritte'} ausgewertet${bewertbar(sum, phase) ? `, bewertet als ${phaseName(phase)}` : ''}.`];
   if (best && best.good) ps.push(`Am saubersten: ${best.c.label} (${best.good} von ${best.n} Werten im Richtbereich).`);
   if (top && top.e.ref[top.e.side]) ps.push(top.e.ref[top.e.side]);
   const hs = (state.result.hurdles || []).filter((h) => h.found);
@@ -1702,9 +1742,41 @@ $('edDel').onclick = async () => {
 };
 $('edReset').onclick = () => { state.result = runAnalyze({ ...state.analysisOpts }); const sum = summarize(state.result); state.result.stride = extractStride(state.result); if (state.result.stride) state.result.stride.speed = sum.speedMs || null; state.dirty = true; vc.keepFrame = vc.frame; renderResult(); toast('Automatische Erkennung wiederhergestellt'); };
 // ======================= Korrigieren =======================
+// Neu antippen: Verfolgung nach einem Verlust oder einer Verwechslung selbst richtigstellen
+const kannNeuTippen = () => !!(state.file && video.src && state.frames && state.frameTimes && state.result);
+const luecken = () => zustandsBereiche('verloren').filter(([a, b]) => b - a + 1 >= Math.max(2, 0.05 * (state.fileFps || 30)));
+function tippModus(an) {
+  if (an && !kannNeuTippen()) return toast('Dafür muss das Video geladen sein');
+  ed.tipp = an; edStop(); if (!state.result) return;
+  if (an) { const L = luecken(); if (L.length && !L.some(([a, b]) => ed.frame >= a && ed.frame <= b)) { const [a, b] = L.reduce((m, q) => (q[1] - q[0] > m[1] - m[0] ? q : m)); ed.frame = Math.round((a + b) / 2); } }
+  vc.keepFrame = null; setupEdit();
+}
+function renderTipp() {
+  $('edTipp').hidden = !ed.tipp; $('edCol').classList.toggle('tippt', !!ed.tipp); if (!ed.tipp) return;
+  const L = luecken(); $('edTippTxt').innerHTML = `<b>Tippe im Video auf dich.</b> ${L.length ? `Noch ${L.length === 1 ? 'eine Lücke' : L.length + ' Lücken'} (rot in der Leiste).` : 'Keine Lücke mehr. Bist du irgendwo falsch markiert, tippe dich dort an.'}`;
+  $('edLuecke').hidden = !L.length;
+}
+async function neuAntippen(pt) {
+  if (ed.rechnet) return; const k0 = ed.frame; ed.rechnet = true; state.cancel = false; const canvas = $('procCanvas'), scale = Math.min(1, 960 / state.W); canvas.width = Math.round(state.W * scale); canvas.height = Math.round(state.H * scale);
+  let q, warten = setTimeout(() => { showScreen('s-progress'); setProgress('Person wird neu verfolgt …', 0); }, 350);
+  try {
+    const erk = await getLandmarker((t) => setProgress(t)); if (!(erk instanceof Erkenner)) q = { grund: 'alt' };
+    else q = await neuVerfolgen(erk, k0, pt, new Set(state.anker || []), (t, p, lm) => { setProgress(t, null); $('progPct').textContent = ''; const c = canvas.getContext('2d'); c.drawImage(video, 0, 0, canvas.width, canvas.height); drawPose(c, lm, canvas.width, canvas.height); });
+  } catch (e) { q = { grund: 'fehler', text: e.message || String(e) }; }
+  clearTimeout(warten); ed.rechnet = false; showScreen('s-result'); resTabs.set('edit'); showPane('edit');
+  if (q.grund) { gotoEd(k0); return toast({ leer: 'Hier wurde keine Person gefunden. Tippe auf den Oberkörper oder nimm ein Bild, in dem du frei zu sehen bist.', schon: 'Hier wirst du schon verfolgt', abbruch: 'Abgebrochen, nichts geändert', alt: 'Mit eigenem Modell nicht möglich', fehler: 'Fehler: ' + q.text }[q.grund]); }
+  // Von Hand korrigierte Kontakte bleiben, im neu verfolgten Stück kommen die automatisch erkannten dazu
+  const hand = state.result.edited ? curList() : null; ed.undo.push(edSnapshot()); ed.sel = null; ed.frame = k0;
+  Object.assign(state, { frames: q.frames, laneDet: state.laneDet ? q.lanes : state.laneDet, anker: [...(state.anker || []), k0] }); edRun(null);
+  if (hand) { const drin = new Set(q.neu), im = (c) => { for (let i = c.i0; i <= c.i1; i++) if (drin.has(i)) return true; return false; }; edRun([...hand.filter((c) => !im(c)), ...curList().filter(im)]); }
+  ed.tipp = luecken().length > 0; setupEdit(); toast(`${q.erkannt} ${q.erkannt === 1 ? 'Bild' : 'Bilder'} ${q.falsch ? 'berichtigt' : 'ergänzt'}, Werte neu berechnet`);
+}
+$('edNeu').onclick = () => tippModus(!ed.tipp);
+$('edTippZu').onclick = () => tippModus(false);
+$('edLuecke').onclick = () => { const L = luecken(); if (!L.length) return; const q = L.find(([a]) => a > ed.frame) || L[0]; edStop(); gotoEd(Math.round((q[0] + q[1]) / 2)); };
 const ed = { frame: 0, sel: null, undo: [], playing: false, drag: null, glDrag: null, glTemp: null };
 const edCamSeg = initSeg($('edCam'), (v) => edRecompute({ camera: v }, v === 'pan' ? 'Auf „schwenkt mit“ umgestellt' : 'Auf „Stativ“ umgestellt'));
-function edSnapshot() { return { contacts: state.result.edited ? curList() : null, laneLine: state.analysisOpts.laneLine || null, camera: state.analysisOpts.camera, manualGL: state.manualGL || null, tiltKeys: (state.tiltKeys || []).map((k) => ({ ...k })) }; }
+function edSnapshot() { return { contacts: state.result.edited ? curList() : null, laneLine: state.analysisOpts.laneLine || null, camera: state.analysisOpts.camera, manualGL: state.manualGL || null, tiltKeys: (state.tiltKeys || []).map((k) => ({ ...k })), frames: state.frames, laneDet: state.laneDet, anker: state.anker }; }
 function edRun(contacts) {
   const o = { ...state.analysisOpts }; if (contacts) o.forcedContacts = contacts.filter((c) => c.i1 >= c.i0).sort((a, b) => a.i0 - b.i0);
   state.result = runAnalyze(o);
@@ -1725,7 +1797,7 @@ function edApply(list, msg, selKey) {
 }
 $('edUndo').onclick = () => {
   const u = ed.undo.pop(); if (!u) return;
-  Object.assign(state.analysisOpts, { laneLine: u.laneLine, camera: u.camera }); state.manualGL = u.manualGL; state.tiltKeys = u.tiltKeys; edCamSeg.set(u.camera);
+  Object.assign(state.analysisOpts, { laneLine: u.laneLine, camera: u.camera }); state.manualGL = u.manualGL; state.tiltKeys = u.tiltKeys; if (u.frames) Object.assign(state, { frames: u.frames, laneDet: u.laneDet, anker: u.anker }); edCamSeg.set(u.camera);
   ed.sel = null; edRun(u.contacts); toast('Rückgängig gemacht');
 };
 $('edAuto').onclick = () => { ed.sel = null; edRecompute({}, 'Automatische Schritterkennung wiederhergestellt', null); };
@@ -1736,8 +1808,9 @@ const edW0 = () => { const r = state.result, sp = edSpan(); return Math.max(0, M
 function setupEdit() {
   const r = state.result; if (!r) return;
   const cv = $('edCanvas'), sc = Math.min(1, 1280 / state.W);
-  if (vc.full) { cv.width = Math.round(state.W * sc); cv.height = Math.round(state.H * sc); } else { cv.width = 900; cv.height = 900; }
+  if (vc.full || ed.tipp) { cv.width = Math.round(state.W * sc); cv.height = Math.round(state.H * sc); } else { cv.width = 900; cv.height = 900; }
   vc.views = computeViews();
+  $('edNeu').disabled = !kannNeuTippen(); renderTipp();
   $('edScrub').max = r.n - 1; edCamSeg.set(state.analysisOpts.camera);
   if (vc.keepFrame != null) { ed.frame = vc.keepFrame; vc.keepFrame = null; }
   ed.frame = Math.max(0, Math.min(r.n - 1, ed.frame));
@@ -1777,9 +1850,10 @@ let edTok = 0;
 async function gotoEd(i) {
   const r = state.result; i = Math.max(0, Math.min(r.n - 1, i)); ed.frame = i; $('edScrub').value = i; renderEdTL();
   if (edBusy) { edPend = i; return; }
-  edBusy = true; const tok = ++edTok;
-  try { await seekTo(state.frameTimes[i]); if (tok === edTok && state.result === r) drawEd(); }
-  finally { edBusy = false; const p = edPend; edPend = null; if (p != null && p !== i && state.result === r) gotoEd(p); }
+  edBusy = true; const tok = ++edTok; let gemalt = false;
+  try { await seekTo(state.frameTimes[i]); if (tok === edTok && state.result === r && edPend == null) { drawEd(); gemalt = true; } }
+  // Auch dasselbe Bild noch einmal zeichnen, wenn inzwischen neu gerechnet oder die Fläche neu angelegt wurde
+  finally { edBusy = false; const p = edPend; edPend = null; if (p != null && (p !== i || !gemalt) && state.result) gotoEd(p); }
 }
 let edBusy = false, edPend = null;
 function edGLScreen() { // Bodenlinie als zwei Punkte in normierten Bildkoordinaten
@@ -1794,7 +1868,7 @@ function edGLScreen() { // Bodenlinie als zwei Punkte in normierten Bildkoordina
   return [{ x: 0.2, y }, { x: 0.8, y }];
 }
 // Ausschnitt der Korrektur-Ansicht: Bild-Koordinaten (0..1) <-> Leinwand-Koordinaten (0..1)
-const edView = () => (!vc.full && vc.views && vc.views[ed.frame]) || null;
+const edView = () => (!vc.full && !ed.tipp && vc.views && vc.views[ed.frame]) || null;
 const img2cv = (q) => { const v = edView(); return v ? { x: (q.x * state.W - v.x0) / v.size, y: (q.y * state.H - v.y0) / v.size } : q; };
 const cv2img = (q) => { const v = edView(); return v ? { x: (v.x0 + q.x * v.size) / state.W, y: (v.y0 + q.y * v.size) / state.H } : q; };
 function drawEd() {
@@ -1803,6 +1877,7 @@ function drawEd() {
   const c = r.contacts.find((x) => i >= x.i0 && i <= x.i1);
   const lm = r.smoothed.map((a) => { if (!a[i]) return null; const q = unrot(a[i], i); const m = img2cv({ x: q[0] / state.W, y: q[1] / state.H }); return [m.x, m.y, 1]; });
   drawPose(ctx, lm, W, H, { contactSide: c && c.side, alpha: 0.8 });
+  if (ed.tipp) { $('edBadge').textContent = `Bild ${i + 1}/${r.n}${state.frames[i] && state.frames[i].lm ? ' · hier wird jemand verfolgt' : ' · verloren'}`; return; }
   // Bodenlinie mit Griffen
   const [a, b] = edGLScreen().map(img2cv), dx = (b.x - a.x) * W, dy = (b.y - a.y) * H, k = 4;
   ctx.save(); ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = Math.max(2, W / 400); ctx.setLineDash([12, 8]);
@@ -1881,13 +1956,16 @@ edTL.addEventListener('pointercancel', () => { if (ed.drag && ed.drag.timer) cle
 const edCv = $('edCanvas');
 function cvPt(e) { const rc = edCv.getBoundingClientRect(); const c = { x: Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width)), y: Math.max(0, Math.min(1, (e.clientY - rc.top) / rc.height)) }; const m = cv2img(c); return { x: m.x, y: m.y, cx: c.x, cy: c.y, rc }; }
 edCv.addEventListener('pointerdown', (e) => {
-  if (!state.result) return; const p = cvPt(e), pts = edGLScreen().map((q) => ({ ...q }));
+  if (!state.result || ed.rechnet) return; const p = cvPt(e);
+  if (ed.tipp) { edStop(); ed.wipe = { x: e.clientX, f: ed.frame, w: p.rc.width || 300, moved: false, pt: { x: p.x, y: p.y } }; try { edCv.setPointerCapture(e.pointerId); } catch {} return; }
+  const pts = edGLScreen().map((q) => ({ ...q }));
   let k = -1, bd = 34; pts.forEach((q, j) => { const qc = img2cv(q); const d = Math.hypot((qc.x - p.cx) * p.rc.width, (qc.y - p.cy) * p.rc.height); if (d < bd) { bd = d; k = j; } });
   if (k < 0) { edStop(); ed.wipe = { x: e.clientX, f: ed.frame, w: p.rc.width || 300, moved: false }; try { edCv.setPointerCapture(e.pointerId); } catch {} return; }
   e.preventDefault(); edStop(); edCv.setPointerCapture(e.pointerId); ed.glDrag = k; ed.glTemp = pts;
 });
 edCv.addEventListener('pointermove', (e) => { if (ed.wipe) { const w = ed.wipe, dx = e.clientX - w.x; if (!w.moved && Math.abs(dx) < 8) return; w.moved = true; if (!w.wf) w.wf = makeWipe(state.result.n, w.w); const f = Math.max(0, Math.min(state.result.n - 1, w.f + Math.round(w.wf(e.clientX, e.timeStamp)))); if (f !== ed.frame) gotoEd(f); return; } if (ed.glDrag == null) return; const p = cvPt(e); ed.glTemp[ed.glDrag] = { x: p.x, y: p.y }; drawEd(); });
 function edGLUp() {
+  if (ed.tipp) { const w = ed.wipe; ed.wipe = null; if (w && !w.moved && w.pt) neuAntippen(w.pt); return; }
   if (ed.wipe && !ed.wipe.moved && $('edCol').classList.contains('vfs')) $('edCol').classList.toggle('clean');
   ed.wipe = null;
   if (ed.glDrag == null) return; const pts = ed.glTemp; ed.glDrag = null; ed.glTemp = null;
@@ -2587,4 +2665,4 @@ if (location.hash === '#selbsttest') (async () => {
   try { const t0 = performance.now(); const l = await getLandmarker((t) => { box.textContent = t; }); const c = document.createElement('canvas'); c.width = 320; c.height = 240; c.getContext('2d').fillRect(0, 0, 320, 240); const r = { landmarks: l instanceof Erkenner ? l.suche(c, 320, 240) : l.detect(c).landmarks }; let tempo = ''; if (l instanceof Erkenner) { await l.pose(c, 320, 240, [100, 40, 180, 220]); l.suche(c, 320, 240); const t1 = performance.now(); for (let i = 0; i < 10; i++) l.suche(c, 320, 240); const t2 = performance.now(); for (let i = 0; i < 10; i++) await l.pose(c, 320, 240, [100, 40, 180, 220]); tempo = ` Tempo auf diesem Gerät: Suche ${fmt((t2 - t1) / 10)} ms, Pose ${fmt((performance.now() - t2) / 10)} ms je Bild.`; } box.textContent = `Selbsttest OK – Modell in ${((performance.now() - t0) / 1000).toFixed(1)} s geladen, Erkennung läuft (${r.landmarks.length} Personen im Testbild).${tempo} Speicher: ${store.mode}.`; }
   catch (e) { box.className = 'notice err'; box.textContent = 'Selbsttest FEHLER: ' + (e && (e.message || e)); }
 })();
-window.__sprint = { state, store, runAnalysis, analyze, renderResult, finishResult, saveRun, openCheck, showScreen, autoTune, runAnalyze, keepRunner, renderRunners, snapRunner };
+window.__sprint = { state, store, runAnalysis, analyze, renderResult, finishResult, saveRun, openCheck, showScreen, autoTune, runAnalyze, keepRunner, renderRunners, snapRunner, neuAntippen, tippModus, gotoEd, ed };
