@@ -36,7 +36,9 @@ JS = r'''async ({ id, ref, dets }) => {
       t = performance.now(); const s = 2.5 * (B[3] - B[1]), cx = (B[0] + B[2]) / 2 + 0.15 * (B[3] - B[1]), cy = (B[1] + B[3]) / 2; L = run(cx - s / 2, cy - s / 2, s, s, 448 / s); add(d + ' ausschnitt', L.some((q) => iou(q, B) >= 0.5), performance.now() - t);
     }
     const R = ref.pose[i]; if (!R) continue; out.np = (out.np || 0) + 1;
-    for (const f of [1.25, 1.6, 2.0]) { const h = B[3] - B[1], s = f * Math.max(h, B[2] - B[0]), x0 = (B[0] + B[2]) / 2 - s / 2, y0 = (B[1] + B[3]) / 2 - s / 2, sc = 512 / s, t = performance.now(), P = pose.detect(crop(x0, y0, s, s, sc)).landmarks, ms = performance.now() - t;
+    for (const f of [1.25, 1.6, 2.0, 'maske 1.6', 'maske 2.2']) { const mk = typeof f === 'string', F = mk ? +f.split(' ')[1] : f, h = B[3] - B[1], s = F * Math.max(h, B[2] - B[0]), x0 = (B[0] + B[2]) / 2 - s / 2, y0 = (B[1] + B[3]) / 2 - s / 2, sc = 512 / s, t = performance.now(), cv = crop(x0, y0, s, s, sc);
+      if (mk) { const m = 0.06 * h, a = [(B[0] - m - x0) * sc, (B[1] - m - y0) * sc, (B[2] + m - x0) * sc, (B[3] + m - y0) * sc]; x.fillStyle = '#727272'; x.fillRect(0, 0, 512, a[1]); x.fillRect(0, a[3], 512, 512); x.fillRect(0, 0, a[0], 512); x.fillRect(a[2], 0, 512, 512); }
+      const P = pose.detect(cv).landmarks, ms = performance.now() - t;
       let best = 9, leg = 9; for (const p of P) { const e = [], g = []; for (const [a, z] of [[11, 5], [12, 6], [23, 11], [24, 12], [25, 13], [26, 14], [27, 15], [28, 16]]) if (R[z][2] >= 0.4) { const q = Math.hypot(x0 + p[a].x * s - R[z][0] * W, y0 + p[a].y * s - R[z][1] * H) / h; e.push(q); if (a > 24) g.push(q); } const m = e.sort((a, b) => a - b)[e.length >> 1] ?? 9; if (m < best) { best = m; leg = g.sort((a, b) => a - b)[g.length >> 1] ?? 9; } }
       add('pose ×' + f + ' (richtige Person dabei)', best < 0.1, ms); add('pose ×' + f + ' (Beine < 5 %)', leg < 0.05, 0); }
   }
