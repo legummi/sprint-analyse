@@ -67,7 +67,7 @@ export class Verfolger {
     const Z = this.ziel, fehlt = f - Z.f; if (fehlt < 4 || !this.zielFarbe) return null;
     const K = this.spuren.filter((s) => s !== Z && s.f === f && s.start > Z.f && s.treffer >= 3 && !this.andere.has(s.id)).map((s) => {
       const fa = Math.min(farbAbstand(this.zielFarbe, s.farbe), farbAbstand(Z.farbe, s.farbe)), fremd = Math.min(1, ...[...this.andere.values()].map((q) => farbAbstand(q, s.farbe))), gr = Math.abs(Math.log(s.h / Z.h)), d = Math.hypot(s.x - Z.x, s.y - Z.y) / Math.max(s.h, Z.h);
-      return { s, fa, fremd, k: fa + 0.12 * gr + 0.02 * Math.min(d, 8), ok: fa < 0.4 && fa + 0.05 < fremd && gr < 0.9 };
+      return { s, fa, fremd, k: fa + 0.12 * gr + 0.02 * Math.min(d, 8), ok: fa < 0.4 && fa + 0.05 < fremd && gr < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps) };
     }).sort((a, b) => a.k - b.k), b = K[0];
     this.kandidaten = K.slice(0, 3).map((q) => [q.s.id, +q.fa.toFixed(2), +q.fremd.toFixed(2), +q.k.toFixed(2)]);
     if (!b || !b.ok || (K[1] && K[1].k - b.k < 0.08)) return null;
