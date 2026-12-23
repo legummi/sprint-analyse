@@ -1,0 +1,68 @@
+// Verfolgen mehrerer Personen, ohne Browser testbar (tests/tracker.test.mjs).
+// Jede gefundene Person bekommt eine eigene Spur. So kann ein Nachbar die Zielperson nicht übernehmen: Er gehört schon zu einer anderen Spur.
+// Zustände der Zielperson: aktiv, unsicher (überdeckt oder zwei Personen passen fast gleich gut), verloren (keine Pose, nie Ersatz durch andere).
+
+export const iou = (a, b) => { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); if (w <= 0 || h <= 0) return 0; const i = w * h; return i / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i); };
+const mitte = (b) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], hoehe = (b) => b[3] - b[1];
+// Farbabstand zweier Personen, 0 = gleich, 1 = völlig verschieden (Histogramme von Oberkörper und Hose, je auf Summe 1)
+export function farbAbstand(p, q) { if (!p || !q) return 0.5; let s = 0; for (let i = 0; i < p.length; i++) s += Math.abs(p[i] - q[i]); return Math.min(1, s / 4); }
+
+// Kleinste Gesamtkosten (ungarische Methode), Kosten >= sperre gelten als unzulässig. Ergebnis: je Zeile die Spalte oder -1
+export function zuordnen(C, sperre = 9) {
+  const n = C.length, m = n ? C[0].length : 0; if (!n || !m) return new Array(n).fill(-1);
+  const N = Math.max(n, m), a = (i, j) => (i < n && j < m ? C[i][j] : sperre), u = new Float64Array(N + 1), v = new Float64Array(N + 1), p = new Int32Array(N + 1), way = new Int32Array(N + 1);
+  for (let i = 1; i <= N; i++) {
+    p[0] = i; let j0 = 0; const minv = new Float64Array(N + 1).fill(Infinity), used = new Uint8Array(N + 1);
+    do { used[j0] = 1; const i0 = p[j0]; let d = Infinity, j1 = 0; for (let j = 1; j <= N; j++) if (!used[j]) { const c = a(i0 - 1, j - 1) - u[i0] - v[j]; if (c < minv[j]) { minv[j] = c; way[j] = j0; } if (minv[j] < d) { d = minv[j]; j1 = j; } }
+      for (let j = 0; j <= N; j++) if (used[j]) { u[p[j]] += d; v[j] -= d; } else minv[j] -= d; j0 = j1; } while (p[j0]);
+    do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+  }
+  const out = new Array(n).fill(-1); for (let j = 1; j <= m; j++) if (p[j] && p[j] <= n && C[p[j] - 1][j - 1] < sperre) out[p[j] - 1] = j - 1; return out;
+}
+
+class Spur {
+  constructor(id, box, f, farbe) { this.id = id; this.f = f; this.start = f; this.box = box; this.farbe = farbe; this.v = [0, 0]; this.vh = 0; this.treffer = 1; const c = mitte(box); this.x = c[0]; this.y = c[1]; this.w = box[2] - box[0]; this.h = hoehe(box); }
+  // Vorhersage: gleichförmige Bewegung plus Kameraschwenk; nach längerem Verlust klingt die Geschwindigkeit ab
+  voraus(schwenk, fehlt) { const k = fehlt > 3 ? 0.9 : 1; this.v[0] *= k; this.v[1] *= k; this.vh *= k * 0.95; this.x += this.v[0] + schwenk[0]; this.y += this.v[1] + schwenk[1]; this.h = Math.max(8, this.h + this.vh); this.w = Math.max(4, this.w); return this.kasten(); }
+  kasten() { return [this.x - this.w / 2, this.y - this.h / 2, this.x + this.w / 2, this.y + this.h / 2]; }
+  nimm(box, f, farbe, lernen) {
+    const c = mitte(box), h = hoehe(box), g = Math.min(this.treffer, 6) < 3 ? 0.8 : 0.55, gv = this.treffer < 3 ? 0.5 : 0.25, dx = c[0] - this.x, dy = c[1] - this.y, dh = h - this.h, dt = Math.max(1, f - this.f);
+    this.x += g * dx; this.y += g * dy; this.h += g * dh; this.w += g * (box[2] - box[0] - this.w); this.v[0] += gv * dx / dt; this.v[1] += gv * dy / dt; this.vh += 0.12 * dh / dt;
+    this.f = f; this.treffer++; this.box = box; if (farbe && lernen) this.farbe = this.farbe ? this.farbe.map((q, i) => 0.94 * q + 0.06 * farbe[i]) : farbe;
+  }
+}
+
+export class Verfolger {
+  constructor(fps) { this.fps = fps; this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; }
+  // Zielperson beim Antippen festlegen
+  setzeZiel(box, f, farbe) { const s = this.neu(box, f, farbe); this.ziel = s; this.zielFarbe = farbe ? farbe.slice() : null; return s; }
+  neu(box, f, farbe) { const s = new Spur(++this.n, box, f, farbe); this.spuren.push(s); return s; }
+  // Ein Bild: funde = [{ box, score, farbe }] in Pixeln, schwenk = Bildverschiebung seit dem letzten Bild.  -> { zustand, box, grund }
+  schritt(funde, f, schwenk = [0, 0]) {
+    const Z = this.ziel, halten = Math.round(this.fps * 1.0);
+    this.spuren = this.spuren.filter((s) => s === Z || f - s.f <= halten);
+    for (const s of this.spuren) s.pred = s.voraus(schwenk, f - s.f);
+    const hoch = funde.filter((q) => q.score >= 0.4), tief = funde.filter((q) => q.score < 0.4); let frei = this.spuren.slice(), zielFund = null, abstand2 = Infinity; const belegt = new Set();
+    for (const [liste, grenze] of [[hoch, 1.0], [tief, 0.75]]) {
+      if (!liste.length || !frei.length) continue;
+      const C = frei.map((s) => liste.map((q) => this.kosten(s, q, f))), z = zuordnen(C); const weg = new Set();
+      z.forEach((j, i) => { if (j < 0 || C[i][j] >= grenze) return; const s = frei[i], q = liste[j]; weg.add(s); belegt.add(q); if (s === Z) { zielFund = q; for (let k = 0; k < liste.length; k++) if (k !== j) abstand2 = Math.min(abstand2, C[i][k] - C[i][j]); } });
+      // erst nach der Zuordnung fortschreiben, damit die Kosten aller Paare auf demselben Stand beruhen
+      z.forEach((j, i) => { if (j >= 0 && C[i][j] < grenze) { const s = frei[i], q = liste[j], eng = funde.some((o) => o !== q && iou(o.box, q.box) > 0.25); s.nimm(q.box, f, q.farbe, !eng); } });
+      frei = frei.filter((s) => !weg.has(s));
+    }
+    for (const q of hoch) if (!belegt.has(q)) this.neu(q.box, f, q.farbe);
+    if (!Z) return { zustand: 'verloren', box: null };
+    if (!zielFund) return { zustand: 'verloren', box: null, fehlt: f - Z.f };
+    const ueber = Math.max(0, ...funde.filter((o) => o !== zielFund).map((o) => iou(o.box, zielFund.box))), fremd = farbAbstand(this.zielFarbe, zielFund.farbe);
+    const unsicher = ueber > 0.45 || abstand2 < 0.08 || fremd > 0.62;
+    return { zustand: unsicher ? 'unsicher' : 'aktiv', box: zielFund.box, ueber, fremd };
+  }
+  kosten(s, q, f) {
+    const c = mitte(q.box), h = hoehe(q.box), d = Math.hypot(c[0] - s.x, c[1] - s.y) / s.h, gr = Math.abs(Math.log(h / s.h)), fehlt = f - s.f, istZiel = s === this.ziel;
+    const weit = 0.35 + 0.035 * Math.min(fehlt, 2 * this.fps / 3); if (d > weit || gr > 0.5 + 0.01 * Math.min(fehlt, 30)) return 9;
+    const fa = istZiel && this.zielFarbe ? Math.min(1, 0.5 * farbAbstand(s.farbe, q.farbe) + 0.5 * farbAbstand(this.zielFarbe, q.farbe)) : farbAbstand(s.farbe, q.farbe);
+    if (istZiel && fehlt > 3 && fa > 0.5) return 9; // nach einem Verlust nur wieder aufnehmen, was auch so aussieht
+    return 0.5 * (1 - iou(s.pred || s.kasten(), q.box)) + 0.75 * fa + 0.3 * gr + 0.25 * d;
+  }
+}

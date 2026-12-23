@@ -12,7 +12,7 @@ def sha(paths, extra=''):
     h = hashlib.sha256(extra.encode())
     for p in paths: h.update(open(p, 'rb').read())
     return h.hexdigest()[:16]
-app = sorted(glob.glob(os.path.join(a.root, '*.js')) + glob.glob(os.path.join(a.root, '*.mjs')) + glob.glob(os.path.join(a.root, 'index.html')) + glob.glob(os.path.join(a.root, 'models', '*')))
+app = sorted(glob.glob(os.path.join(a.root, '*.js')) + glob.glob(os.path.join(a.root, '*.mjs')) + glob.glob(os.path.join(a.root, 'index.html')) + glob.glob(os.path.join(a.root, 'models', '*')) + glob.glob(os.path.join(a.root, 'ort', '*')))
 ha = sha(app); cache = os.path.join(a.aus, '.cache'); os.makedirs(cache, exist_ok=True); print('App-Stand', ha)
 for z in csv.DictReader(open(os.path.join(REPO, 'tests', 'videos.csv'), encoding='utf-8')):
     i = z['id']; ref = os.path.join(REPO, 'tests', 'data', 'clips', i + '.ref.json'); clip = os.path.join(a.clips, i + '.mp4')

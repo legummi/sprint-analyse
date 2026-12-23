@@ -1,5 +1,7 @@
 import { speedCurve, analyze, summarize, summarizeLR, transitionStep, hints, correlate, METRICS, HURDLE_METRICS, median, PHASES, REF, CATEGORIES, suggestPhase, evaluate, extractStride, rotatePt } from './analysis7.js';
 import { FigurePlayer } from './figure2.js';
+import { ladeErkenner, Erkenner, Schwenk, doppelteWeg } from './personen.js';
+import { Verfolger } from './tracker.js';
 
 // ======================= Helfer =======================
 const $ = (id) => document.getElementById(id);
@@ -334,7 +336,7 @@ async function autoFindRunner(manual) {
       const t = (k + 0.5) / N * state.duration; await seekTo(t);
       if (tok !== autoTok) return;
       let ok = false, cnt = 0;
-      try { const r = lmk.detect(video), poses = (r && r.landmarks) || []; cnt = poses.length; ok = poses.some((p) => bbox(p).h > 0.12); } catch {}
+      try { const hs = personenHoehen(lmk); cnt = hs.length; ok = hs.some((h) => h > 0.12); } catch {}
       hits.push({ t, ok, cnt }); busy(`Suche dich im Video … ${Math.round((k + 1) / N * 100)} %`);
     }
   } catch { /* Modell nicht ladbar: dann wählt man den Ausschnitt eben selbst */ }
@@ -381,7 +383,7 @@ async function checkPeople() {
   if (state.personPt) return;
   try {
     const lmk = await getLandmarker(() => {});
-    const r = lmk.detect(video); const k = ((r && r.landmarks) || []).length;
+    const k = personenHoehen(lmk).length;
     if (k >= 2 && !state.personPt && state.step === 3) {
       state.multi = true; $('tapInfo').innerHTML = '<b style="color:var(--track)">Mehrere Personen im Bild.</b> Tippe auf dich, sonst kann die Erkennung zu jemand anderem springen.';
       setTap('person');
@@ -589,6 +591,7 @@ function refreshHurdleSeg(hd) { const sg = segmentAt(hd); hd.seg = sg; if (sg &&
 async function detectPersonAt(pt) {
   try {
     const lmk = await getLandmarker(() => {});
+    if (lmk instanceof Erkenner) { const q = personAnStelle(lmk, pt); return q ? (await lmk.pose(video, state.W, state.H, q.box)).map((v) => [v.x, v.y, v.visibility]) : null; }
     const r = lmk.detect(video); const p = pickPose((r && r.landmarks) || [], null, pt);
     return p ? p.map((q) => [q.x, q.y, q.visibility ?? 1]) : null;
   } catch { return null; }
@@ -806,18 +809,21 @@ $('mdFile').addEventListener('change', async (e) => {
 });
 $('mdClear').onclick = async () => { try { await modelPut(null); } catch {} landmarkerPromise = null; modelInfo(); toast('Eingebautes Modell aktiv'); };
 modelInfo();
-// Einzelbild-Modus: Im Video-Modus merkt sich MediaPipe die letzte Körperlage im Bild. Weil hier Vollbild und wandernde Ausschnitte
-// abwechselnd durchlaufen, passte dieses Gedächtnis nie zum nächsten Bild. Das Verfolgen übernimmt die App selbst.
+// Standard ist die Personensuche mit eigener Pose je Kasten (personen.js). Nur ein selbst geladenes Modell läuft weiter über MediaPipe,
+// ebenso der Notfall, dass die neuen Modelle nicht geladen werden können.
 async function getLandmarker(progress) {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
+      const eigenes = await modelGet();
+      if (!(eigenes && eigenes.buf) && !window.__altesModell) { try { return await ladeErkenner((t) => progress && progress(t)); } catch (e) { console.warn('Neue Erkennung nicht verfügbar', e); toast('Die neue Personenerkennung ließ sich nicht laden. Es läuft die alte.'); } }
       const { FilesetResolver, PoseLandmarker } = await import('./vision_bundle.mjs');
       const fileset = { wasmLoaderPath: new URL('wasm/vision_wasm_internal.js', location.href).href, wasmBinaryPath: new URL('wasm/vision_wasm_internal.wasm', location.href).href };
       const make = async (buf) => {
-        const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: 'IMAGE', numPoses: 3, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 });
-        if (window.__forceCPU) return PoseLandmarker.createFromOptions(fileset, opts('CPU'));
-        try { return await PoseLandmarker.createFromOptions(fileset, opts('GPU')); }
-        catch { progress && progress('Grafikbeschleunigung nicht verfügbar – nutze CPU (langsamer)'); return PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
+        const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: 'VIDEO', numPoses: 3, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 });
+        const alt = async (d) => { const l = await PoseLandmarker.createFromOptions(fileset, opts(d)); let ts = 0; return { detect: (bild) => l.detectForVideo(bild, ++ts) }; };
+        if (window.__forceCPU) return alt('CPU');
+        try { return await alt('GPU'); }
+        catch { progress && progress('Grafikbeschleunigung nicht verfügbar – nutze CPU (langsamer)'); return alt('CPU'); }
       };
       const cm = await modelGet();
       if (cm && cm.buf) { try { progress && progress('Lade dein genaueres Modell'); return await make(new Uint8Array(cm.buf.slice(0))); } catch { toast('Dein Modell ließ sich nicht laden. Es läuft das eingebaute.'); } }
@@ -998,7 +1004,61 @@ function laneLineAt(i) {
   return [{ x: x1, y: y + (x1 - cx) * t }, { x: x2, y: y + (x2 - cx) * t }];
 }
 
+// Größe aller Personen im aktuellen Bild (Anteil der Bildhöhe)
+function personenHoehen(lmk) {
+  if (lmk instanceof Erkenner) return lmk.sucheUeberall(video, state.W, state.H).filter((q) => q.score >= 0.35).map((q) => (q.box[3] - q.box[1]) / state.H);
+  const r = lmk.detect(video); return ((r && r.landmarks) || []).map((p) => bbox(p).h);
+}
+// Person an der angetippten Stelle: nur ein Kasten, der den Punkt enthält. Bei mehreren gewinnt der, dessen Mitte am nächsten liegt.
+function personAnStelle(erk, pt) {
+  const W = state.W, H = state.H, X = pt.x * W, Y = pt.y * H, k = Math.min(W, H); let L = [];
+  for (const f of [0.35, 0.6, 1]) { const a = f * k; L.push(...erk.suche(video, W, H, [X - a / 2, Y - a / 2, a, a]).filter((q) => !q.rand)); }
+  L = doppelteWeg(L.concat(erk.sucheUeberall(video, W, H)));
+  const d = (q) => { const [a, b, c, e] = q.box, h = e - b; return Math.hypot((X - (a + c) / 2) / Math.max(c - a, 0.3 * h), (Y - (b + 0.42 * h)) / h); };
+  return L.filter((q) => { const [a, b, c, e] = q.box, m = 0.04 * (e - b); return X > a - m && X < c + m && Y > b - m && Y < e + m; }).sort((a, b) => d(a) - 0.3 * a.score - d(b) + 0.3 * b.score)[0] || null;
+}
+// Neue Verfolgung: Personen suchen, jede bekommt eine Spur (tracker.js), die Pose wird nur im Kasten der Zielperson bestimmt.
+// Ist die Zielperson weg, bleibt das Bild leer ("verloren"). Eine andere Person rückt nie nach.
+async function detectFramesNeu(erk, i0, n, fileFps, target, ctx, canvas, prog, targetT) {
+  const frames = new Array(n).fill(null).map(() => ({ lm: null, zustand: 'verloren' })), times = new Array(n), lanes = new Array(n).fill(null), W = state.W, H = state.H; state.enh = { tried: 0, used: 0 };
+  for (let k = 0; k < n; k++) times[k] = Math.min(state.duration - 0.001, (i0 + k + 0.5) / fileFps);
+  const kT = target && targetT != null ? Math.max(0, Math.min(n - 1, Math.round(targetT * fileFps - 0.5) - i0)) : 0; let done = 0, start = null, k0 = kT; const t0 = performance.now(), kl = Math.min(W, H);
+  const fertig = async (k, box, zustand, funde, schau) => {
+    let lm = null; if (box) { const p = await erk.pose(video, W, H, box), rumpf = [11, 12, 23, 24].reduce((a, j) => a + p[j].visibility, 0) / 4; if (rumpf > 0.2) lm = p.map((q) => [q.x, q.y, q.visibility]); else zustand = 'verloren'; }
+    frames[k] = { lm, zustand, cand: [], kaesten: funde.map((q) => q.box.map((v) => Math.round(v))) }; done++;
+    let fy = NaN; if (lm) { const ys = [29, 30, 31, 32].map((j) => lm[j]).filter((q) => q[2] > 0.3).map((q) => q[1]); if (ys.length) fy = Math.max(...ys); } lanes[k] = detectLane(fy);
+    if (ctx && schau && (done % 3 === 0 || done === n)) { ctx.drawImage(video, 0, 0, canvas.width, canvas.height); drawPose(ctx, lm, canvas.width, canvas.height); }
+    if (done % 3 === 0 || done === n) { const el = (performance.now() - t0) / 1000; prog(`Bild ${done} von ${n}, noch etwa ${Math.ceil(el / done * (n - done))} s${zustand === 'verloren' ? ', Person gerade nicht zu sehen' : ''}`, done / n); await sleep(0); }
+    return lm;
+  };
+  // Startbild: die angetippte Person, ohne Antippen die größte (dann ab dem ersten Bild mit einer Person)
+  for (let k = kT; k < n; k++) {
+    if (state.cancel) return { frames, times, lanes }; await seekTo(times[k]);
+    start = target ? personAnStelle(erk, target) : erk.sucheUeberall(video, W, H).filter((q) => q.score >= 0.4).sort((a, b) => (b.box[3] - b.box[1]) - (a.box[3] - a.box[1]))[0];
+    if (start) { k0 = k; break; } if (target) break; done++;
+  }
+  if (!start) return { frames, times, lanes };
+  const farbe0 = erk.farbe(video, start.box);
+  for (const dir of [1, -1]) {
+    await seekTo(times[k0]); const V = new Verfolger(fileFps), sw = new Schwenk(); sw.messe(video, W, H, [start.box]);
+    // Nachbarn schon im Startbild als eigene Spuren anlegen
+    const Z = V.setzeZiel(start.box, 0, farbe0); for (const q of umgebung(erk, Z, 0, [0, 0])) if (q.score >= 0.4 && !gleich(q.box, start.box)) V.neu(q.box, 0, erk.farbe(video, q.box));
+    if (dir === 1) await fertig(k0, start.box, 'aktiv', [start], true);
+    for (let k = k0 + dir, f = 1; k >= 0 && k < n; k += dir, f++) {
+      if (state.cancel) return { frames, times, lanes };
+      await seekTo(times[k]); const fehlt = f - 1 - Z.f, s = sw.messe(video, W, H, V.spuren.filter((q) => f - q.f < 3).map((q) => q.kasten()));
+      // Sichtbar: nur um die Person herum suchen. Verloren: Umgebung wächst, dazu regelmäßig das ganze Bild; nach 2 s seltener, das spart Zeit
+      let funde = []; if (fehlt < 2 * fileFps || f % 5 === 0) { funde = umgebung(erk, Z, fehlt, s); if (fehlt > 2 && f % 4 === 0) funde = doppelteWeg(funde.concat(erk.sucheUeberall(video, W, H))); }
+      for (const q of funde) q.farbe = erk.farbe(video, q.box);
+      const r = V.schritt(funde, f, s); await fertig(k, r.box, r.zustand, funde, true);
+    }
+  }
+  return { frames, times, lanes };
+  function umgebung(e, Z, fehlt, s) { const a = Math.min(Math.max(2.6 * Z.h, 0.25 * kl) * (1 + 0.1 * Math.min(fehlt, 12)), 1.4 * kl), x = Z.x + Z.v[0] + s[0], y = Z.y + Z.v[1] + s[1]; return doppelteWeg(e.suche(video, W, H, [x - a / 2, y - a / 2, a, a], 448).filter((q) => !q.rand)); }
+  function gleich(a, b) { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return w > 0 && h > 0 && w * h > 0.5 * Math.min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])); }
+}
 async function detectFrames(lmk, i0, n, fileFps, target, ctx, canvas, prog, targetT) {
+  if (lmk instanceof Erkenner) return detectFramesNeu(lmk, i0, n, fileFps, target, ctx, canvas, prog, targetT);
   const frames = new Array(n).fill(null).map(() => ({ lm: null })), times = new Array(n), lanes = new Array(n).fill(null);
   for (let k = 0; k < n; k++) times[k] = Math.min(state.duration - 0.001, (i0 + k + 0.5) / fileFps);
   const W = state.W, H = state.H;
@@ -1096,7 +1156,7 @@ async function runAnalysis() {
   if (n < 10) { setStep(1); toast('Der Ausschnitt ist zu kurz.'); return; }
   const height = parseNum($('height').value) || 180; saveProfile({ heightCm: height });
   video.pause(); state.cancel = false; $('setupMsg').innerHTML = '';
-  showScreen('s-progress'); setProgress('Lade Erkennungsmodell (einmalig ca. 25 MB)', 0);
+  showScreen('s-progress'); setProgress('Lade Erkennungsmodelle (einmalig etwa 45 MB)', 0);
   const canvas = $('procCanvas'), scale = Math.min(1, 960 / state.W); canvas.width = Math.round(state.W * scale); canvas.height = Math.round(state.H * scale);
   let lmk;
   try { lmk = await getLandmarker((t) => setProgress(t)); }
@@ -1444,6 +1504,7 @@ $('diagBtn').onclick = () => {
   const data = { app: 'sprint-analyse-diagnose', v: 2, created: new Date().toISOString(), file: state.file ? state.file.name : '', fileFps: state.fileFps, i0Frame: state.i0Frame,
     W: state.W, H: state.H, personPt: state.personPt || null, personT: state.personT ?? null, times: state.frameTimes || null,
     opts: state.analysisOpts, steps: state.result.steps.length, contacts: state.result.contacts.map((c) => ({ i0: c.i0, i1: c.i1, side: c.side, td: c.td, to: c.to })),
+    states: state.frames.map((f) => f.zustand || (f.lm ? 'aktiv' : 'verloren')), kaesten: state.frames.map((f) => f.kaesten || null),
     frames: state.frames.map((f) => f.lm || null), // volle Genauigkeit: schon gerundete Punkte verschieben einzelne Kontakte
     cand: state.frames.map((f) => (f.cand || []).map((c) => ({ src: c.src, lm: pts(c.lm) }))) };
   offerFile(`sprint-diagnose-${today()}.json`, JSON.stringify(data), 'application/json');
@@ -2511,7 +2572,7 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
 [['vPlay', 0], ['vcPlay', 0], ['edPlay', 0], ['figPlay', 0]].forEach(([id]) => setPlay($(id), false));
 if (location.hash === '#selbsttest') (async () => {
   showView('hilfe'); const box = document.createElement('div'); box.className = 'notice'; box.textContent = 'Selbsttest läuft …'; document.querySelector('#v-hilfe').prepend(box);
-  try { const t0 = performance.now(); const l = await getLandmarker((t) => { box.textContent = t; }); const c = document.createElement('canvas'); c.width = 320; c.height = 240; c.getContext('2d').fillRect(0, 0, 320, 240); const r = l.detect(c); box.textContent = `Selbsttest OK – Modell in ${((performance.now() - t0) / 1000).toFixed(1)} s geladen, Erkennung läuft (${r.landmarks.length} Personen im Testbild). Speicher: ${store.mode}.`; }
+  try { const t0 = performance.now(); const l = await getLandmarker((t) => { box.textContent = t; }); const c = document.createElement('canvas'); c.width = 320; c.height = 240; c.getContext('2d').fillRect(0, 0, 320, 240); const r = { landmarks: l instanceof Erkenner ? l.suche(c, 320, 240) : l.detect(c).landmarks }; if (l instanceof Erkenner) await l.pose(c, 320, 240, [100, 40, 180, 220]); box.textContent = `Selbsttest OK – Modell in ${((performance.now() - t0) / 1000).toFixed(1)} s geladen, Erkennung läuft (${r.landmarks.length} Personen im Testbild). Speicher: ${store.mode}.`; }
   catch (e) { box.className = 'notice err'; box.textContent = 'Selbsttest FEHLER: ' + (e && (e.message || e)); }
 })();
 window.__sprint = { state, store, runAnalysis, analyze, renderResult, finishResult, saveRun, openCheck, showScreen, autoTune, runAnalyze, keepRunner, renderRunners, snapRunner };
