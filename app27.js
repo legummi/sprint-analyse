@@ -1311,6 +1311,11 @@ function renderResult() {
   // Hinweise zur Qualität
   const notes = [];
   if (r.quality.detectedPct < 80) notes.push(['warn', `Du wurdest nur in ${fmt(r.quality.detectedPct)} % der Bilder erkannt. Ganzer Körper im Bild und mehr Licht machen die Werte sicherer.`]);
+  { // Verfolgung: verlorene und unsichere Abschnitte offen nennen, nichts davon wird ersetzt
+    const ab = (z) => zustandsBereiche(z).filter(([a, b]) => b - a + 1 >= Math.max(2, 0.08 * o.fps)), zeit = (L) => L.slice(0, 5).map(([a, b]) => `${fmt(a / o.fps, 2)}–${fmt((b + 1) / o.fps, 2)} s`).join(', ') + (L.length > 5 ? ' …' : ''), v = ab('verloren'), u = ab('unsicher');
+    if (v.length) notes.unshift(['warn', `Tracking verloren: ${zeit(v)}. Dort warst du verdeckt oder nicht im Bild. Es wurde niemand anderes eingesetzt, diese Abschnitte fehlen in der Auswertung.`]);
+    if (u.length) notes.push(['warn', `Tracking unsicher: ${zeit(u)}. Dort warst du dicht bei jemand anderem. Prüfe diese Stellen im Video-Check.`]);
+  }
   if (sum.steps < 2) notes.push(['warn', 'Zu wenige vollständige Schritte. Ausschnitt verlängern oder prüfen, ob die Füße immer im Bild sind.']);
   const lim = r.limits || {};
   if (lim.lowFps || lim.smallPx) notes.unshift(['warn', [lim.smallPx ? `Du bist im Bild sehr klein (Beine nur etwa ${lim.legPx} Pixel lang, Körper ca. ${lim.personPct} % der Bildhöhe).` : '', lim.lowFps ? `Bei ${o.fps} Bildern pro Sekunde liegen nur 2 bis 4 Bilder in einem Bodenkontakt.` : '', `Darum werden ${lim.smallPx ? 'Kontakt- und Flugzeiten, Tempo und Winkel' : 'Kontakt- und Flugzeiten'} nicht zusammengefasst – sie wären geraten. Zuverlässig sind Schritte, Rhythmus und Hürden-Zeiten.`, `Für alle Werte: im Querformat und in Zeitlupe (120 oder 240 fps) filmen, näher dran (Läufer mindestens ein Drittel der Bildhöhe), und das Original-Video nehmen statt über WhatsApp (verkleinert und komprimiert).`].filter(Boolean).join(' ')]);
@@ -1747,6 +1752,8 @@ function renderGLInfo() {
   const rd = $('edRedetect'); if (rd) rd.onclick = () => { state.camera = 'pan'; segCam.set('pan'); runAnalysis(); };
   if (!pan) $('glInfo').innerHTML = 'Die gelbe Linie zeigt, wo die Analyse den Boden und die Laufrichtung vermutet. Liegt sie daneben: die <b>zwei gelben Punkte im Video</b> auf eine Bahnlinie unter deinen Füßen ziehen. Danach wird alles neu berechnet.';
 }
+// Zusammenhängende Bildbereiche mit einem Zustand der Verfolgung
+function zustandsBereiche(z) { const F = state.frames || [], out = []; F.forEach((f, i) => { if (!f || f.zustand !== z) return; const l = out[out.length - 1]; if (l && l[1] === i - 1) l[1] = i; else out.push([i, i]); }); return out; }
 function renderEdTL() {
   const r = state.result; if (!r) return; const sp = edSpan(), w0 = edW0();
   const pct = (i) => ((i - w0) / sp * 100);
@@ -1760,7 +1767,7 @@ function renderEdTL() {
     });
   });
   $('edCur').style.left = pct(ed.frame + 0.5) + '%';
-  $('edMini').innerHTML = r.contacts.map((c) => `<div class="c ${c.side}" style="left:${c.i0 / r.n * 100}%;width:${Math.max(0.4, (c.i1 - c.i0 + 1) / r.n * 100)}%"></div>`).join('') + (state.analysisOpts.camera === 'pan' ? (state.tiltKeys || []).map((k) => `<div class="key" style="left:${k.i / r.n * 100}%"></div>`).join('') : '') + `<div class="win" style="left:${w0 / r.n * 100}%;width:${sp / r.n * 100}%"></div>`;
+  $('edMini').innerHTML = ['verloren', 'unsicher'].flatMap((z) => zustandsBereiche(z).map(([a, b]) => `<div style="position:absolute;top:0;bottom:0;left:${a / r.n * 100}%;width:${(b - a + 1) / r.n * 100}%;background:${z === 'verloren' ? 'rgba(255,59,48,.45)' : 'rgba(255,159,10,.35)'}"></div>`)).join('') + r.contacts.map((c) => `<div class="c ${c.side}" style="left:${c.i0 / r.n * 100}%;width:${Math.max(0.4, (c.i1 - c.i0 + 1) / r.n * 100)}%"></div>`).join('') + (state.analysisOpts.camera === 'pan' ? (state.tiltKeys || []).map((k) => `<div class="key" style="left:${k.i / r.n * 100}%"></div>`).join('') : '') + `<div class="win" style="left:${w0 / r.n * 100}%;width:${sp / r.n * 100}%"></div>`;
   const c = ed.sel != null && r.contacts[ed.sel];
   $('edSelBox').hidden = !c;
   if (c) $('edSelInfo').innerHTML = `<b>Kontakt ${ed.sel + 1}</b> · ${c.side === 'L' ? 'links' : 'rechts'} · Bild ${c.i0 + 1}–${c.i1 + 1} · ${fmt((c.i1 - c.i0 + 1) / state.analysisOpts.fps * 1000)} ms`;
