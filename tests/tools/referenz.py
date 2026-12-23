@@ -21,8 +21,8 @@ def nms(b, s, thr=0.6):
         k = o[0]; keep.append(k)
         if len(o) == 1: break
         r = o[1:]; I = iou(b[k], b[r])[0]
-        ix = np.prod(np.clip(np.minimum(b[k, 2:], b[r, 2:]) - np.maximum(b[k, :2], b[r, :2]), 0, None), 1) / (np.prod(b[r, 2:] - b[r, :2], 1) + 1e-9)
-        o = r[(I < thr) & (ix < 0.85)]
+        ar = np.prod(b[r, 2:] - b[r, :2], 1) + 1e-9; ix = np.prod(np.clip(np.minimum(b[k, 2:], b[r, 2:]) - np.maximum(b[k, :2], b[r, :2]), 0, None), 1); in_k = ix / ar; k_in = ix / np.prod(b[k, 2:] - b[k, :2])
+        o = r[(I < thr) & (in_k < 0.85) & ~((k_in > 0.92) & (I > 0.3))]
     return np.array(keep, int)
 
 def sitzung(onnx, gpu):
@@ -129,7 +129,7 @@ def tracke(path, finder):
             for a, t in enumerate(frei):
                 I = iou(t.pred, b[idx])[0]
                 for c, i in enumerate(idx):
-                    z = Track.z(b[i]); d = np.hypot(*(z[:2] - t.x[:2])) / t.x[3]; gr = abs(np.log(z[3] / t.x[3])); fa = 0.5 * np.abs(t.hist - hs[i]).sum() / 2; lost = f - t.last
+                    z = Track.z(b[i]); d = np.hypot(*(z[:2] - t.x[:2])) / t.x[3]; gr = abs(np.log(z[3] / max(t.x[3], 1))); fa = 0.5 * np.abs(t.hist - hs[i]).sum() / 2; lost = f - t.last
                     C[a, c] = 0.55 * (1 - I[c]) + 0.6 * fa + 0.3 * gr + 0.2 * d if d < 0.35 + 0.03 * min(lost, 12) and gr < 0.5 else 9
             r, c = linear_sum_assignment(C); used = set()
             for a, k in zip(r, c):
@@ -167,6 +167,6 @@ if __name__ == '__main__':
         for fr in frames:
             for t in fr: n.setdefault(t[0], []).append(t[4] - t[2])
         # Tracks unter 0,25 s sind meist Fehlerkennungen; die 14 mit der größten Fläche bekommen Posen
-        gut = sorted([k for k, v in n.items() if len(v) >= max(4, 0.25 * fps)], key=lambda k: -sum(n[k]))[:14]; frames = [[t for t in fr if t[0] in gut] for fr in frames]
+        alle = {k for k, v in n.items() if len(v) >= max(4, 0.25 * fps)}; gut = sorted(alle, key=lambda k: -sum(n[k]))[:14]; frames = [[t for t in fr if t[0] in alle] for fr in frames]
         P = posen(clip, frames, pose, set(gut)); json.dump(dict(video=name, fps=fps, W=W, H=H, method='YOLOX-x (Vollbild+Kacheln) + Kalman/Hungarian + RTMPose-x Halpe26 384x288', tracks=frames, camShift=sh, pose=P), open(out, 'w'))
         print(f'{name}: {len(frames)} Bilder, Tracks {[(k, len(n[k]), round(float(np.median(n[k])))) for k in gut]}, Suche {t1 - t0:.0f}s, Pose {time.time() - t1:.0f}s', flush=True)
