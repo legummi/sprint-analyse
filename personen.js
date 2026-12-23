@@ -7,15 +7,24 @@ const M = [123.675, 116.28, 103.53], S = [58.395, 57.12, 57.375];
 let laden = null;
 export function ladeErkenner(meldung = () => {}) { if (!laden) { laden = bauen(meldung); laden.catch(() => { laden = null; }); } return laden; }
 async function holen(pfad) { const r = await fetch(new URL(pfad, location.href).href); if (!r.ok) throw new Error(`${pfad} nicht gefunden (${r.status})`); return new Uint8Array(await r.arrayBuffer()); }
+// Gepacktes Modell (Gewichte als float16, siehe tests/tools/modell_halbieren.py) wieder zur ONNX-Datei machen
+export function entpacken(b) {
+  if (b[0] !== 72 || b[1] !== 66 || b[2] !== 49 || b[3] !== 54) return b; // nicht gepackt
+  const D = new DataView(b.buffer, b.byteOffset, b.byteLength), n = D.getUint32(4, true), aus = new Uint8Array(D.getUint32(8, true)), A = new DataView(aus.buffer), T = new Uint32Array(65536), f = new Float32Array(1), u = new Uint32Array(f.buffer);
+  for (let i = 0; i < 65536; i++) { const e = (i >> 10) & 31, m = i & 1023; f[0] = (i & 32768 ? -1 : 1) * (e ? (1 + m / 1024) * 2 ** (e - 15) : m / 1024 * 2 ** -14); T[i] = u[0]; }
+  let q = 12 + 8 * n; for (let i = 0; i < n; i++) { const o = D.getUint32(12 + 8 * i, true), c = D.getUint32(16 + 8 * i, true); for (let j = 0; j < c; j++, q += 2) A.setUint32(o + 4 * j, T[D.getUint16(q, true)], true); }
+  let p = 0; for (let i = 0; i <= n; i++) { const o = i < n ? D.getUint32(12 + 8 * i, true) : aus.length; aus.set(b.subarray(q, q + o - p), p); q += o - p; if (i < n) p = o + 4 * D.getUint32(16 + 8 * i, true); }
+  return aus;
+}
 async function bauen(meldung) {
   const [V, ort] = await Promise.all([import('./vision_bundle.mjs'), import('./ort/ort.wasm.min.mjs')]);
   ort.env.wasm.wasmPaths = new URL('ort/', location.href).href; ort.env.wasm.numThreads = globalThis.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1; ort.env.logLevel = 'error';
   const fs = { wasmLoaderPath: new URL('wasm/vision_wasm_internal.js', location.href).href, wasmBinaryPath: new URL('wasm/vision_wasm_internal.wasm', location.href).href };
   meldung('Lade Personensuche und Pose-Modell (einmalig etwa 50 MB)');
-  const [det, pose] = await Promise.all([holen('models/efficientdet_lite0.tflite'), holen('models/rtmpose_m_halpe26.onnx')]);
+  const [det, pose] = await Promise.all([holen('models/efficientdet_lite0.tflite'), holen('models/rtmpose_m_halpe26.bin')]);
   const o = (delegate) => ({ baseOptions: { modelAssetBuffer: det.slice(), delegate }, runningMode: 'IMAGE', scoreThreshold: 0.2, maxResults: 30, categoryAllowlist: ['person'] });
   let finder; try { if (globalThis.__forceCPU) throw 0; finder = await V.ObjectDetector.createFromOptions(fs, o('GPU')); } catch { meldung('Grafikbeschleunigung nicht verfügbar, nutze CPU (langsamer)'); finder = await V.ObjectDetector.createFromOptions(fs, o('CPU')); }
-  return new Erkenner(finder, await ort.InferenceSession.create(pose, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }), ort);
+  return new Erkenner(finder, await ort.InferenceSession.create(entpacken(pose), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }), ort);
 }
 export class Erkenner {
   constructor(finder, pose, ort) { Object.assign(this, { finder, sess: pose, ort }); this.cv = document.createElement('canvas'); this.cx = this.cv.getContext('2d'); this.pv = document.createElement('canvas'); this.pv.width = B; this.pv.height = H; this.px = this.pv.getContext('2d', { willReadFrequently: true }); this.fv = document.createElement('canvas'); this.fv.width = 12; this.fv.height = 24; this.fx = this.fv.getContext('2d', { willReadFrequently: true }); this.ein = new Float32Array(3 * B * H); }
