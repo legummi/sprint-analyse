@@ -1013,9 +1013,13 @@ function personenHoehen(lmk) {
 function personAnStelle(erk, pt) {
   const W = state.W, H = state.H, X = pt.x * W, Y = pt.y * H, k = Math.min(W, H); let L = [];
   for (const f of [0.35, 0.6, 1]) { const a = f * k; L.push(...erk.suche(video, W, H, [X - a / 2, Y - a / 2, a, a]).filter((q) => !q.rand)); }
-  L = doppelteWeg(L.concat(erk.sucheUeberall(video, W, H)));
+  const alle = L.concat(erk.sucheUeberall(video, W, H)); L = doppelteWeg(alle);
   const d = (q) => { const [a, b, c, e] = q.box, h = e - b; return Math.hypot((X - (a + c) / 2) / Math.max(c - a, 0.3 * h), (Y - (b + 0.42 * h)) / h); };
-  return L.filter((q) => { const [a, b, c, e] = q.box, m = 0.04 * (e - b); return X > a - m && X < c + m && Y > b - m && Y < e + m; }).sort((a, b) => d(a) - 0.3 * a.score - d(b) + 0.3 * b.score)[0] || null;
+  const w = L.filter((q) => { const [a, b, c, e] = q.box, m = 0.04 * (e - b); return X > a - m && X < c + m && Y > b - m && Y < e + m; }).sort((a, b) => d(a) - 0.3 * a.score - d(b) + 0.3 * b.score)[0];
+  if (!w) return null;
+  // Manchmal umfasst der beste Kasten nur den Oberkörper. Gibt es für dieselbe Person (gleiche Oberkante, gleiche Mitte) einen höheren, gilt der:
+  // sonst passen alle späteren Ganzkörper-Kästen nicht zur Größe und die Person geht sofort verloren.
+  const [a, b, c, e] = w.box, bw = c - a; return alle.filter((q) => q.score >= 0.25 && Math.abs(q.box[1] - b) < 0.25 * (e - b) && Math.abs((q.box[0] + q.box[2] - a - c) / 2) < 0.35 * Math.max(bw, q.box[2] - q.box[0]) && q.box[3] - q.box[1] < 3.2 * (e - b)).reduce((m, q) => (q.box[3] - q.box[1] > 1.15 * (m.box[3] - m.box[1]) ? q : m), w);
 }
 // Neue Verfolgung: Personen suchen, jede bekommt eine Spur (tracker.js), die Pose wird nur im Kasten der Zielperson bestimmt.
 // Ist die Zielperson weg, bleibt das Bild leer ("verloren"). Eine andere Person rückt nie nach.
