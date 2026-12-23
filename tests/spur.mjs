@@ -5,8 +5,9 @@ const HIER = dirname(fileURLToPath(import.meta.url)), A = process.argv.slice(2),
 const tf = opt('--tracker') || join(HIER, '..', 'tracker.js'), verlauf = A.includes('--verlauf'), [dir, ...ids] = A.filter((x) => x !== '--verlauf');
 const { Verfolger, iou } = await import(pathToFileURL(resolve(tf)).href);
 const ueber = (a, b) => { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return w > 0 && h > 0 ? w * h / Math.min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])) : 0; };
-export function abspielen(D) {
-  const { W, H, fps, kT, start, bilder } = D, n = bilder.length, out = new Array(n).fill(null);
+// Start: der Fund im Antippbild, der am besten zur Referenz passt (die Suche beim Aufzeichnen traf teils noch das vorige Videobild)
+export function abspielen(D, zb) {
+  const { W, H, fps, kT, bilder } = D, start = bilder[kT].funde.reduce((m, q) => (!m || iou(q.box, zb) > iou(m.box, zb) ? q : m), null) || D.start, n = bilder.length, out = new Array(n).fill(null);
   for (const d of [1, -1]) {
     const V = new Verfolger(fps, W, H), Z = V.setzeZiel(start.box, 0, start.farbe); for (const q of bilder[kT].funde) if (q.score >= 0.4 && !(ueber(q.box, start.box) > 0.5)) V.neu(q.box, 0, q.farbe); if (d === 1) out[kT] = { zustand: 'aktiv', box: start.box };
     for (let k = kT + d, f = 1; k >= 0 && k < n; k += d, f++) {
@@ -21,7 +22,7 @@ export function abspielen(D) {
 const S = { richtig: 0, falsch: 0, aus: 0, phantom: 0, unbemerkt: 0, mittel: [] };
 for (const fn of readdirSync(dir).filter((x) => x.endsWith('.funde.json')).sort()) {
   const id = fn.replace('.funde.json', ''); if (ids.length && !ids.includes(id)) continue;
-  const D = JSON.parse(readFileSync(join(dir, fn))), R = JSON.parse(readFileSync(join(HIER, 'data', 'clips', id + '.ref.json'))), out = abspielen(D); let v = '', c = { r: 0, f: 0, a: 0, p: 0, u: 0 };
+  const D = JSON.parse(readFileSync(join(dir, fn))), R = JSON.parse(readFileSync(join(HIER, 'data', 'clips', id + '.ref.json'))), b0 = R.box[D.kT], out = abspielen(D, [b0[0] * D.W, b0[1] * D.H, b0[2] * D.W, b0[3] * D.H]); let v = '', c = { r: 0, f: 0, a: 0, p: 0, u: 0 };
   for (let i = 0; i < R.frames; i++) {
     const o = out[i], b = R.box[i]; if ((R.unsicher || []).some(([x, y]) => i >= x && i <= y)) { v += '~'; continue; }
     if (!b) { if (o && o.box) { c.p++; if (o.zustand === 'aktiv') c.u++; v += 'p'; } else v += '.'; continue; }

@@ -1036,7 +1036,7 @@ function umgebung(erk, Z, fehlt, s) { // Personen rund um die vorhergesagte Lage
 }
 // Verfolgung ab einem Startbild (Video steht darauf). Nachbarn bekommen schon hier eigene Spuren.
 function spurStart(erk, start, farbe0, fps) {
-  const V = new Verfolger(fps), sw = new Schwenk(); sw.messe(video, state.W, state.H, [start.box]);
+  const V = new Verfolger(fps, state.W, state.H), sw = new Schwenk(); sw.messe(video, state.W, state.H, [start.box]);
   const Z = V.setzeZiel(start.box, 0, farbe0); for (const q of umgebung(erk, Z, 0, [0, 0])) if (q.score >= 0.4 && !(kastenUeber(q.box, start.box) > 0.5)) V.neu(q.box, 0, erk.farbe(video, q.box));
   return { V, Z, sw, fps };
 }
@@ -1333,6 +1333,9 @@ function showPane(v) {
 }
 const sumNow = () => summarize(state.result);
 $('resNotices').addEventListener('click', (e) => {
+  if (e.target.closest('[data-binich]')) { // vom Nutzer bestätigt: Hinweis weg, rückgängig über den Editor
+    e.preventDefault(); ed.undo.push(edSnapshot()); state.frames = state.frames.map((f) => (f && f.zustand === 'unsicher' ? { ...f, zustand: 'aktiv' } : f)); edRun(state.result.edited ? curList() : null); toast('Bestätigt'); return;
+  }
   if (e.target.closest('[data-neutipp]')) { e.preventDefault(); resTabs.set('edit'); showPane('edit'); tippModus(true); return; }
   const a = e.target.closest('[data-refps]'), b = e.target.closest('[data-remode]');
   if (a) { e.preventDefault(); const f = +a.dataset.refps; try { $('fps').value = String(f); } catch {} edRecompute({ fps: f }, `Mit ${f} fps neu berechnet`, null); }
@@ -1351,7 +1354,7 @@ function renderResult() {
   { // Verfolgung: verlorene und unsichere Abschnitte offen nennen, nichts davon wird ersetzt
     const ab = (z) => zustandsBereiche(z).filter(([a, b]) => b - a + 1 >= Math.max(2, 0.08 * o.fps)), zeit = (L) => L.slice(0, 5).map(([a, b]) => `${fmt(a / o.fps, 2)}–${fmt((b + 1) / o.fps, 2)} s`).join(', ') + (L.length > 5 ? ' …' : ''), v = ab('verloren'), u = ab('unsicher');
     if (v.length) notes.unshift(['warn', `Tracking verloren: ${zeit(v)}. Dort warst du verdeckt oder nicht im Bild. Es wurde niemand anderes eingesetzt, diese Abschnitte fehlen in der Auswertung.`, kannNeuTippen() ? 'neutipp' : null]);
-    if (u.length) notes.push(['warn', `Tracking unsicher: ${zeit(u)}. Dort warst du dicht bei jemand anderem. Prüfe diese Stellen. Ist dort jemand anderes markiert, tippe dich neu an.`, kannNeuTippen() && !v.length ? 'neutipp' : null]);
+    if (u.length) notes.push(['warn', `Tracking unsicher: ${zeit(u)}. Dort warst du dicht bei jemand anderem oder wurdest nach einer Verdeckung wiedergefunden. Prüfe diese Stellen. Ist dort jemand anderes markiert, tippe dich neu an.`, kannNeuTippen() ? 'pruef' : null]);
   }
   if (sum.steps < 2) notes.push(['warn', 'Zu wenige vollständige Schritte. Ausschnitt verlängern oder prüfen, ob die Füße immer im Bild sind.']);
   const lim = r.limits || {};
@@ -1367,7 +1370,7 @@ function renderResult() {
   if (r._enh && r._enh.tried > 0.12 * r._enh.n) notes.push(['warn', `In ${Math.round(100 * r._enh.tried / r._enh.n)} % der Bilder waren die Füße schwer zu erkennen, meist wegen dunklem Hintergrund oder dunklen Schuhen. ${r._enh.used ? `Bei ${r._enh.used} Bildern hat Aufhellen geholfen. ` : ''}Prüfe die Kontakte unter „Im Video“.`]);
   const fl = r.steps.filter((s) => s.flags && s.flags.length && !s.partial);
   if (fl.length) notes.push(['warn', `${fl.length} Schritt(e) sehen unplausibel aus und sollten im Video-Check geprüft werden.`]);
-  const neuLink = (act) => (act === 'neutipp' ? ' <a href="#" data-neutipp><b>Neu antippen ›</b></a>' : '');
+  const neuLink = (act) => (act === 'neutipp' || act === 'pruef' ? ' <a href="#" data-neutipp><b>Neu antippen ›</b></a>' : '') + (act === 'pruef' ? ' <a href="#" data-binich><b>Das bin überall ich ›</b></a>' : '');
   const noteHtml = ([c, t, act]) => `<div class="notice ${c}">${esc(t)}${act === 'camfix' ? ' <a href="#" id="camFix"><b>Auf „schwenkt mit“ umstellen ›</b></a>' : ''}${neuLink(act)}</div>`;
   const warnN = notes.filter((x) => x[0] === 'warn'), infoN = notes.filter((x) => x[0] !== 'warn');
   const autoHtml = (r._auto || []).map((a) => a.kind === 'fps' ? `<div class="notice">Bildrate automatisch auf <b>${a.now} fps</b> gestellt. Mit ${a.old} fps wären es ${fmt(a.cad, 1)} Schritte pro Sekunde, das schafft niemand. <a href="#" data-refps="${a.old}"><b>Zurück auf ${a.old} ›</b></a></div>` : a.kind === 'hurdle' ? `<div class="notice">${a.n === 1 ? 'Eine Hürde' : a.n + ' Hürden'} erkannt und als Hürdenlauf ausgewertet. <a href="#" data-remode="sprint"><b>Als Sprint auswerten ›</b></a></div>` : '').join('')
