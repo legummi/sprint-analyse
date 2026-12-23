@@ -29,6 +29,22 @@ Die alte Bereinigung hat die gute neue Pose also verschlechtert: Sie tauschte Be
 | Glättung nach Punktsicherheit, unsichere Punkte weglassen, robuste Wiederholung | keine Verbesserung | verworfen |
 | RTMPose-s: gespiegelt mitteln, engerer/weiterer Kasten, zweiter Durchgang | höchstens 5,3 → 4,9 roh, bei doppelter Zeit | verworfen |
 
+### Arme (neu gemessen, bereinigte Pose, 12 Läufe, davon 7 noch mit RTMPose-s)
+
+| | Median / 90 % / 98 % | grob falsch (über 10 % Körperhöhe) |
+| --- | --- | --- |
+| Rohpose | 1,2 / 4,1 / 9,5 | 2,2 % |
+| Bereinigung bisher | 1,4 / 4,9 / 9,7 | 3,0 % |
+| ohne Armtausch von Bild zu Bild (**behalten**) | 1,3 / 4,2 / 8,8 | 2,1 % |
+
+Der Armtausch blieb nach einem Fehlgriff auf der falschen Seite hängen (`plos_seite`: 5 → 17 % grob falsch). Bei den Beinen hilft dieselbe Regel weiter (Tausch 0,62 → 0,27 %).
+
+### Idee des Nutzers: Bewegung muss zum eigenen Laufrhythmus passen
+Umgesetzt als Vergleich jedes Punktes mit demselben Punkt einen und zwei Doppelschritte davor und danach, nur im eigenen Video. Abweichende Punkte verwerfen oder aus den eigenen Schritten ergänzen.
+- Arme grob falsch 2,1 → 1,9 bis 2,0 %. Beine 98 % 11,2 → 10,7 bis 11,1. `enugu_200g` dabei schlechter (18,2 → 19 bis 21). Strengere Grenzen verschlechtern deutlich.
+- **Noch nicht eingebaut**, weil der Gewinn zu klein ist. Mit RTMPose-m sind in fünf Läufen nur 12 von 2634 Beinpunkten grob falsch, in 9 davon ist auch die Referenz unsicher.
+- Offen: nur als Warnung nutzen („dieser Schritt passt nicht zu deinen anderen“), und erneut prüfen auf Material ab 120 fps, dort ist die Bewegung zwischen zwei Bildern klein und die Prüfung schärfer.
+
 ## Neue Clips: Verfolgung auf 17 Entwicklungsclips
 
 | | alte App | jetzt |

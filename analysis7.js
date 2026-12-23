@@ -81,9 +81,10 @@ function rawPixels(frames, W, H) {
 
 // Erkennt, wenn die Erkennung linkes und rechtes Bein (oder Arm) vertauscht – im Seitenprofil häufig.
 // Vergleicht die Messung mit der Vorhersage aus den letzten zwei Bildern.
-function fixSwaps(P, V, n, scale, flags) {
+// nurBeine: Bei der neuen Erkennung bleibt der Armtausch oft auf der falschen Seite hängen (gemessen), bei den Beinen hilft er.
+function fixSwaps(P, V, n, scale, flags, nurBeine = false) {
   let swaps = 0;
-  for (const group of [LEG_PAIRS, ARM_PAIRS]) {
+  for (const group of nurBeine ? [LEG_PAIRS] : [LEG_PAIRS, ARM_PAIRS]) {
     for (let i = 2; i < n; i++) {
       let same = 0, swapped = 0, ok = true;
       for (const [l, r] of group) {
@@ -244,7 +245,7 @@ export function prepareSeries(frames, W, H, fps, heightCm = 180, tilt = 0, legSw
   const legPx = quantile(legs, 0.9) || 0.4 * H;
   const pxPerM = legPx / (0.49 * heightCm / 100);
   const flags = new Array(n).fill(0);
-  let swaps = fixSwaps(P, V, n, legPx, flags);
+  let swaps = fixSwaps(P, V, n, legPx, flags, neu);
   // Seiten-Korrektur aus dem Schrittrhythmus (siehe analyze): in diesen Bildern sind die Beine vertauscht erkannt
   if (legSwap) for (let i = 0; i < n; i++) if (legSwap[i]) {
     for (const [l, r] of LEG_PAIRS) { [P[l][i], P[r][i]] = [P[r][i], P[l][i]]; [V[l][i], V[r][i]] = [V[r][i], V[l][i]]; }
