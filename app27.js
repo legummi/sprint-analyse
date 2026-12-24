@@ -1063,7 +1063,7 @@ function umgebung(erk, Z, fehlt, s) { // Personen rund um die vorhergesagte Lage
 // Verfolgung ab einem Startbild (Video steht darauf). Nachbarn bekommen schon hier eigene Spuren.
 // Trikotfarbe am Skelett (Rumpfviereck, Median in Lab). Damit fällt auf, wenn das Skelett beim Überholen auf jemand anders sitzt.
 // Gemessen mit tests/tools/trikot_pruefen.py: richtige Person höchstens 22, falsche fast immer über 40. Gleich Gekleidete erkennt das nicht.
-const TRIKOT_GRENZE = 30; let trikotCv = null;
+const TRIKOT_GRENZE = 30, TRIKOT_KLAR = 12; let trikotCv = null;
 function trikotFarbe(lm) {
   const P = [11, 12, 24, 23].map((k) => lm[k]); if (Math.min(...P.map((q) => q[2])) < 0.35) return null; const W = state.W, H = state.H, pt = P.map((q) => [q[0] * W, q[1] * H]);
   const mx = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], sm = mx(pt[0], pt[1]), hm = mx(pt[2], pt[3]), h = Math.hypot(sm[0] - hm[0], sm[1] - hm[1]); if (h < 8) return null;
@@ -1077,9 +1077,10 @@ function trikotFarbe(lm) {
 }
 // Das Trikot sieht je nach Blickrichtung und Licht anders aus. Deshalb bis zu 24 Ansichten merken, es zählt die ähnlichste.
 const neuesTrikot = () => ({ ansichten: [], n: 0 });
+const ansichtAbstand = (T, c) => (T.ansichten.length ? Math.min(...T.ansichten.map((q) => Math.hypot(0.3 * (c[0] - q[0]), c[1] - q[1], c[2] - q[2]))) : 0);
+const trikotAbstand = (T, lm) => { const c = trikotFarbe(lm); return c ? ansichtAbstand(T, c) : null; };
 function trikotPasst(T, lm, sicher) { // false = klar andere Kleidung
-  const c = lm && trikotFarbe(lm); if (!c) return true;
-  const ab = T.ansichten.length ? Math.min(...T.ansichten.map((q) => Math.hypot(0.3 * (c[0] - q[0]), c[1] - q[1], c[2] - q[2]))) : 0;
+  const c = lm && trikotFarbe(lm); if (!c) return true; const ab = ansichtAbstand(T, c);
   if (T.n >= 5 && ab > TRIKOT_GRENZE) return false;
   if (sicher) { if (T.ansichten.length < 24 && (T.n < 5 || ab > 6)) T.ansichten.push(c); T.n++; } return true;
 }
@@ -1087,7 +1088,14 @@ function trikotPasst(T, lm, sicher) { // false = klar andere Kleidung
 async function spurBild(erk, L, f) {
   const merk = L.V.merken(), { r, funde, s } = spurSchritt(erk, L, f); let q = await poseBild(erk, r.box, r.zustand, funde);
   if (r.box && !trikotPasst(L.T, q.frame.lm, r.zustand === 'aktiv')) { L.V.ablehnen(merk, r.box, erk.farbe(video, r.box), f, s); q = await poseBild(erk, null, 'verloren', funde); }
+  if (!q.frame.lm && !r.box && L.T.n >= 5 && f % 2 === 0) { const w = await amTrikotFinden(erk, L, f, funde); if (w) return w; }
   return { q, r: q.frame.lm ? r : { ...r, box: null } };
+}
+// Verloren: mögliche Personen am Trikot prüfen. Übernommen wird nur, wer in zwei geprüften Bildern klar passt, während kein anderer Kandidat ähnlich aussieht.
+async function amTrikotFinden(erk, L, f, funde) {
+  const K = []; for (const s of L.V.moegliche(f)) { const q = await poseBild(erk, s.box, 'unsicher', funde), ab = q.frame.lm ? trikotAbstand(L.T, q.frame.lm) : null; if (ab != null) K.push({ s, q, ab }); }
+  K.sort((a, b) => a.ab - b.ab); const b = K[0]; if (!b || b.ab > TRIKOT_KLAR || (K[1] && K[1].ab < b.ab + TRIKOT_KLAR)) return null;
+  b.s.passt = (b.s.passt || 0) + 1; return b.s.passt >= 2 ? { q: b.q, r: L.V.uebernehmen(b.s, f) } : null;
 }
 function spurStart(erk, start, farbe0, fps, trikot = neuesTrikot()) {
   const V = new Verfolger(fps, state.W, state.H), sw = new Schwenk(); sw.messe(video, state.W, state.H, [start.box]);

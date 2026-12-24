@@ -21,3 +21,8 @@ console.log('Tracker: alle Prüfungen bestanden');
   const V = new Verfolger(30, 800, 400); V.setzeZiel(K(300, 100), 0, F(3)); let falsch = 0; for (let f = 1; f < 40; f++) { const x = 180 + 6 * f, zu = Math.abs(x - 300) < 25, L = [q(x, 104, 9)]; if (!zu) L.push(q(300, 100, 3)); const r = V.schritt(L, f); if (r.box && Math.abs((r.box[0] + r.box[2]) / 2 - x) < 3 && Math.abs(x - 300) > 5) falsch++; }
   assert(falsch === 0, 'beim Überholen auf den anderen gesprungen: ' + falsch); }
 console.log('Überholen: bestanden');
+
+{ // Langsam hinter jemandem verschwunden: Der letzte Kasten ist nur noch halb so hoch, wiedergefunden wird trotzdem in voller Größe
+  const V = new Verfolger(30, 800, 400); V.setzeZiel(K(300, 100), 0, F(3)); let r; for (let f = 1; f < 45; f++) { const h = f < 10 ? 100 : 100 - 10 * (f - 9); r = V.schritt(f < 15 ? [{ box: [280, 50, 320, 50 + h], score: 0.8, farbe: F(3) }] : f < 25 ? [] : [{ box: K(350, 100, 110), score: 0.8, farbe: F(3) }], f); }
+  assert(r.box, 'nach halber Verdeckung nicht wiedergefunden'); }
+console.log('Halbe Verdeckung: bestanden');
