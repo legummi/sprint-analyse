@@ -212,7 +212,7 @@ async function openVideo(f) {
   state.fileFps = await detectFps();
 }
 async function loadFile(f) {
-  Object.assign(state, { lane: [], calib: [], personPt: null, personT: null, personPose: null, hurdles: [], hSel: 'all', markT: null, result: null, frames: null, savedId: null, step: 1, tap: null, autoDone: false, multi: false, dirty: false, addRunner: false, runners: [], runnerIdx: 0 }); cancelAuto(); $('calibInfo').textContent = ''; $('calibM').value = '';
+  Object.assign(state, { lane: [], calib: [], personPt: null, personT: null, personPose: null, leute: null, hurdles: [], hSel: 'all', markT: null, result: null, frames: null, savedId: null, step: 1, tap: null, autoDone: false, multi: false, dirty: false, addRunner: false, runners: [], runnerIdx: 0 }); cancelAuto(); $('calibInfo').textContent = ''; $('calibM').value = '';
   showScreen('s-setup'); setStep(1);
   $('setupMsg').innerHTML = ''; $('fpsInfo').textContent = 'Bildrate wird ermittelt …';
   try { await openVideo(f); }
@@ -336,7 +336,7 @@ async function autoFindRunner(manual) {
       const t = (k + 0.5) / N * state.duration; await seekTo(t);
       if (tok !== autoTok) return;
       let ok = false, cnt = 0;
-      try { const hs = personenHoehen(lmk); cnt = hs.length; ok = hs.some((h) => h > 0.12); } catch {}
+      try { const hs = personenHoehen(lmk); cnt = inFrage(hs); ok = hs.some((h) => h > 0.12); } catch {}
       hits.push({ t, ok, cnt }); busy(`Suche dich im Video … ${Math.round((k + 1) / N * 100)} %`);
     }
   } catch { /* Modell nicht ladbar: dann wählt man den Ausschnitt eben selbst */ }
@@ -376,22 +376,44 @@ function setStep(n) {
   if (n === 2 && state.markT == null && (video.currentTime < state.start || video.currentTime > state.end)) seekTo(state.start);
   $('tapLayer').classList.toggle('on', n > 1 || !!state.tap);
   updateMarkJump(); drawSetupOverlay(); fsRender();
-  if (n === 3) checkPeople();
+  if (n === 3) { checkPeople(); leuteSuchen(0); }
+}
+// Wie viele kommen als Läufer in Frage? Zuschauer im Hintergrund sind deutlich kleiner als die größte Person.
+const inFrage = (hs) => { const m = Math.max(0, ...hs); return hs.filter((h) => h > 0.45 * m).length; };
+// Rahmen um alle erkannten Personen im gezeigten Bild (Schritt „Analyse“), damit man seinen Läufer sicher trifft
+let leuteTok = 0, leuteT = null;
+function leuteSuchen(warte = 350) {
+  clearTimeout(leuteT); const tok = ++leuteTok; if (state.step !== 3 || (state.personPt && state.tap !== 'person')) { if (state.leute) { state.leute = null; drawSetupOverlay(); } return; }
+  if (state.leute && Math.abs(state.leute.t - video.currentTime) > 0.001) { state.leute = null; drawSetupOverlay(); }
+  leuteT = setTimeout(async () => {
+    try {
+      const erk = await getLandmarker(() => {}); if (tok !== leuteTok || !(erk instanceof Erkenner) || !video.paused || state.step !== 3 || !$('s-setup').classList.contains('on')) return;
+      const L = doppelteWeg(erk.sucheUeberall(video, state.W, state.H).filter((q) => q.score >= 0.35)), m = Math.max(0, ...L.map((q) => q.box[3] - q.box[1]));
+      state.leute = { t: video.currentTime, L: L.filter((q) => q.box[3] - q.box[1] > 0.3 * m).map((q) => [q.box[0] / state.W, q.box[1] / state.H, q.box[2] / state.W, q.box[3] / state.H]) }; drawSetupOverlay();
+    } catch {}
+  }, warte);
+}
+video.addEventListener('seeked', () => { if (state.step === 3) leuteSuchen(); });
+// Knapp daneben getippt: zum nächsten Rahmen, wenn der eindeutig der nächste ist
+function anRahmen(pt) {
+  const q = state.leute; if (!q || Math.abs(q.t - video.currentTime) > 0.001 || !q.L.length) return pt; const k = state.W / state.H;
+  const ab = (b) => Math.hypot(Math.max(b[0] - pt.x, 0, pt.x - b[2]) * k, Math.max(b[1] - pt.y, 0, pt.y - b[3])) / (b[3] - b[1]), D = q.L.map((b) => [ab(b), b]).sort((x, y) => x[0] - y[0]);
+  if (D[0][0] === 0 || D[0][0] > 0.25 || (D[1] && D[1][0] < D[0][0] + 0.12)) return pt; const b = D[0][1]; return { x: (b[0] + b[2]) / 2, y: b[1] + 0.35 * (b[3] - b[1]) };
 }
 // Mehrere Personen im Bild? Dann gezielt bitten, sich anzutippen – sonst kann die Erkennung zur falschen Person springen.
 async function checkPeople() {
   if (state.personPt) return;
   try {
     const lmk = await getLandmarker(() => {});
-    const k = personenHoehen(lmk).length;
+    const k = inFrage(personenHoehen(lmk));
     if (k >= 2 && !state.personPt && state.step === 3) {
-      state.multi = true; $('tapInfo').innerHTML = '<b style="color:var(--track)">Mehrere Personen im Bild.</b> Tippe auf dich, sonst kann die Erkennung zu jemand anderem springen.';
+      state.multi = true; $('tapInfo').innerHTML = '<b style="color:var(--track)">Mehrere Personen im Bild.</b> Tippe auf dich, dann geht es weiter.';
       setTap('person');
     }
   } catch {}
 }
 $('setupBack').onclick = () => { if (state.step === 1) { video.pause(); showScreen('s-pick'); } else setStep(state.step - 1); };
-const goNext = () => { cancelAuto(); if (state.step === 3 && state.addRunner && !state.personPt) return toast('Tippe zuerst den nächsten Läufer an'); if (state.step === 1 && !rangeOk()) return; if (state.step < 3) setStep(state.step + 1); else runAnalysis(); };
+const goNext = () => { cancelAuto(); if (state.step === 3 && state.addRunner && !state.personPt) return toast('Tippe zuerst den nächsten Läufer an'); if (state.step === 3 && state.multi && !state.personPt) { setTap('person'); leuteSuchen(0); return toast('Mehrere Personen im Bild: Tippe zuerst auf dich'); } if (state.step === 1 && !rangeOk()) return; if (state.step < 3) setStep(state.step + 1); else runAnalysis(); };
 $('setupNext').onclick = goNext;
 
 // Antippen: Bahnlinie, Person, Hürde
@@ -515,7 +537,7 @@ function commitTap(pt) {
   } else if (state.tap === 'calib') {
     state.calib.push(pt); if (state.calib.length >= 2) { setTap(null); $('calibInfo').textContent = 'Markierungen gesetzt. Abstand in Metern eintragen.'; toast('Markierungen gesetzt'); } else setTap('calib');
   } else if (state.tap === 'person') {
-    state.personPt = pt; state.personT = video.currentTime; state.personPose = null; setTap(null); updateTapInfo(); toast('Erkenne Person …');
+    state.personPt = pt = anRahmen(pt); state.leute = null; state.personT = video.currentTime; state.personPose = null; setTap(null); updateTapInfo(); toast('Erkenne Person …');
     const tAt = state.personT; detectPersonAt(pt).then((pose) => { if (state.personT !== tAt) return; state.personPose = pose; drawSetupOverlay(); toast(pose ? `Person markiert (Bild bei ${fmt(tAt, 2)} s)` : 'Person markiert – Umriss nicht erkannt, Punkt wird verwendet'); });
   }
   else if (state.tap === 'hurdle') {
@@ -778,6 +800,10 @@ function drawSetupOverlay(tempPt) {
   }
   state.calib.forEach((p, i) => dot(p, '#30D158', i ? 'B' : 'A'));
   if (state.calib.length === 2) { ctx.strokeStyle = '#30D158'; ctx.lineWidth = 3 * devicePixelRatio; ctx.beginPath(); ctx.moveTo(state.calib[0].x * W, state.calib[0].y * H); ctx.lineTo(state.calib[1].x * W, state.calib[1].y * H); ctx.stroke(); }
+  if (state.leute && state.step === 3 && Math.abs(state.leute.t - video.currentTime) < 0.001) for (const b of state.leute.L) {
+    const x = b[0] * W, y = b[1] * H, w = (b[2] - b[0]) * W, h = (b[3] - b[1]) * H, r = Math.min(10 * devicePixelRatio, w / 3);
+    for (const [col, lw] of [['rgba(0,0,0,.45)', 4], ['rgba(255,255,255,.95)', 2]]) { ctx.strokeStyle = col; ctx.lineWidth = lw * devicePixelRatio; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); ctx.stroke(); }
+  }
   if (personVisible()) {
     if (state.personPose) {
       drawPose(ctx, state.personPose, W, H, { alpha: 0.95 });
@@ -1273,7 +1299,7 @@ $('runnerSel').addEventListener('click', (e) => {
   vcStop(); keepRunner(); state.addRunner = true;
   Object.assign(state, { personPt: null, personT: null, personPose: null });
   showScreen('s-setup'); setStep(3); setTap('person'); drawSetupOverlay(); fsRender();
-  toast('Spule zu einem Bild mit dem nächsten Läufer und tippe ihn an');
+  leuteSuchen(0); toast('Tippe den nächsten Läufer an. Ist er hier nicht zu sehen, spule zu einem anderen Bild');
 });
 function finishResult(auto) {
   if (state.fromAnalysis) { if (state.addRunner && state.runners && state.runners.length) { state.runnerIdx = state.runners.length; state.runners.push(null); } else { state.runners = [null]; state.runnerIdx = 0; } }
