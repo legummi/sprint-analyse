@@ -44,7 +44,8 @@ export class Verfolger {
   }
   neu(box, f, farbe) { const s = new Spur(++this.n, box, f, farbe); this.spuren.push(s); return s; }
   // Abstand zu dort, wo die verlorene Person sein kann: weitergelaufen, stehen geblieben oder, weil die Kamera mitschwenkt, an derselben Stelle im Bild
-  imBild(s) { const c = mitte(this.ziel.box); return Math.hypot(s.x - c[0], s.y - c[1]); }
+  // (nur wenn die Kamera seit dem Verlust wirklich geschwenkt hat; bei ruhender Kamera ist die Person einfach hinausgelaufen)
+  imBild(s) { const Z = this.ziel, c = mitte(Z.box); return Math.hypot(Z.rx - c[0], Z.ry - c[1]) > 0.5 * this.volleHoehe() ? Math.hypot(s.x - c[0], s.y - c[1]) : Infinity; }
   ort(s) { const Z = this.ziel; return Math.min(Math.hypot(s.x - Z.x, s.y - Z.y), Math.hypot(s.x - Z.rx, s.y - Z.ry), this.imBild(s)); }
   // Ein Bild: funde = [{ box, score, farbe }] in Pixeln, schwenk = Bildverschiebung seit dem letzten Bild.  -> { zustand, box, grund }
   schritt(funde, f, schwenk = [0, 0]) {

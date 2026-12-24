@@ -1095,7 +1095,7 @@ async function spurBild(erk, L, f) {
 async function amTrikotFinden(erk, L, f, funde) {
   const K = []; for (const s of L.V.moegliche(f)) { const q = await poseBild(erk, s.box, 'unsicher', funde), ab = q.frame.lm ? trikotAbstand(L.T, q.frame.lm) : null; if (ab != null) K.push({ s, q, ab }); }
   L.pruef = K.map((k) => [k.s.id, Math.round(k.ab)]); K.sort((a, b) => a.ab - b.ab); const b = K[0]; if (!b || b.ab > TRIKOT_KLAR || (K[1] && K[1].ab < b.ab + TRIKOT_KLAR) || L.V.naeher(b.s, f).some((s) => !K.some((k) => k.s === s))) return null; // auch nicht, wenn jemand näher dran ist, dessen Trikot gerade nicht zu sehen ist
-  b.s.passt = (b.s.passt || 0) + 1; return b.s.passt >= 2 ? { q: b.q, r: L.V.uebernehmen(b.s, f) } : null;
+  b.s.passt = (b.s.passt || 0) + 1; if (b.s.passt >= 2) L.pruef = ['trikot', b.s.id, Math.round(b.ab), ...K.slice(1).map((k) => Math.round(k.ab)), +(L.V.ort(b.s) / L.V.volleHoehe()).toFixed(2)]; return b.s.passt >= 2 ? { q: b.q, r: L.V.uebernehmen(b.s, f) } : null;
 }
 function spurStart(erk, start, farbe0, fps, trikot = neuesTrikot()) {
   const V = new Verfolger(fps, state.W, state.H), sw = new Schwenk(); sw.messe(video, state.W, state.H, [start.box]);
@@ -1131,7 +1131,7 @@ async function detectFramesNeu(erk, i0, n, fileFps, target, ctx, canvas, prog, t
     if (dir === 1) { const q = await poseBild(erk, start.box, 'aktiv', [start]); trikotPasst(trikot, q.frame.lm, true); await fertig(k0, q); }
     for (let k = k0 + dir, f = 1; k >= 0 && k < n; k += dir, f++) {
       if (state.cancel) return { frames, times, lanes };
-      await seekTo(times[k]); const { r, q } = await spurBild(erk, L, f); await fertig(k, q); if (!r.box) { frames[k].kandidaten = [L.V.kandidaten || [], L.pruef || null]; } L.pruef = L.V.kandidaten = null;
+      await seekTo(times[k]); const { r, q } = await spurBild(erk, L, f); await fertig(k, q); if (!r.box || L.pruef || L.V.kandidaten) { frames[k].kandidaten = [L.V.kandidaten || [], L.pruef || null]; } L.pruef = L.V.kandidaten = null;
     }
   }
   return { frames, times, lanes, k0 };
