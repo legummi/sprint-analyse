@@ -1088,7 +1088,7 @@ async function spurBild(erk, L, f) {
 }
 function spurStart(erk, start, farbe0, fps, trikot = neuesTrikot()) {
   const V = new Verfolger(fps, state.W, state.H), sw = new Schwenk(); sw.messe(video, state.W, state.H, [start.box]);
-  const Z = V.setzeZiel(start.box, 0, farbe0); for (const q of umgebung(erk, Z, 0, [0, 0])) if (q.score >= 0.4 && !(kastenUeber(q.box, start.box) > 0.5)) V.neu(q.box, 0, erk.farbe(video, q.box));
+  V.geprueft = true; const Z = V.setzeZiel(start.box, 0, farbe0); for (const q of umgebung(erk, Z, 0, [0, 0])) if (q.score >= 0.4 && !(kastenUeber(q.box, start.box) > 0.5)) V.neu(q.box, 0, erk.farbe(video, q.box));
   return { V, Z, sw, fps, T: trikot };
 }
 function spurSchritt(erk, L, f) {

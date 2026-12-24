@@ -33,7 +33,7 @@ class Spur {
 }
 
 export class Verfolger {
-  constructor(fps, W = 0, H = 0) { this.fps = fps; this.W = W; this.H = H; this.neuAuf = false; this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; this.andere = new Map(); this.zurueck = 0; }
+  constructor(fps, W = 0, H = 0) { this.fps = fps; this.W = W; this.H = H; this.neuAuf = false; this.geprueft = false; /* true: nach jedem Bild prüft die App das Trikot am Skelett, dann dürfen die groben Farbgrenzen lockerer sein */ this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; this.andere = new Map(); this.zurueck = 0; }
   // Zielperson beim Antippen festlegen
   setzeZiel(box, f, farbe) { const s = this.neu(box, f, farbe); this.ziel = s; this.zielFarbe = farbe ? farbe.slice() : null; return s; }
   // Für die Prüfung danach (Trikot am Skelett): Stand vor dem Bild merken und bei falscher Person dorthin zurück. Der Kasten bekommt eine eigene Spur als „jemand anderes“.
@@ -80,7 +80,7 @@ export class Verfolger {
     const da = new Set(this.spuren.filter((s) => s.f === f).map((s) => s.id)); // wer gerade woanders zu sehen ist, kann nicht dieser Kandidat sein
     const K = this.spuren.filter((s) => s !== Z && s.f === f && s.start > Z.f && s.treffer >= 3 && !this.andere.has(s.id)).map((s) => {
       const fa = Math.min(farbAbstand(this.zielFarbe, s.farbe), farbAbstand(Z.farbe, s.farbe)), fremd = Math.min(1, ...[...this.andere].filter(([id]) => !da.has(id)).map(([, q]) => farbAbstand(q, s.farbe))), gr = Math.abs(Math.log(s.h / Z.h)), d = Math.hypot(s.x - Z.x, s.y - Z.y) / Math.max(s.h, Z.h);
-      return { s, fa, fremd, k: fa + 0.12 * gr + 0.02 * Math.min(d, 8), ok: Math.min(Math.hypot(s.x - Z.x, s.y - Z.y), Math.hypot(s.x - Z.rx, s.y - Z.ry)) / Z.h < weit && rand(s) && fa < 0.4 && fa + 0.05 < fremd && gr < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps) };
+      return { s, fa, fremd, k: fa + 0.12 * gr + 0.02 * Math.min(d, 8), ok: Math.min(Math.hypot(s.x - Z.x, s.y - Z.y), Math.hypot(s.x - Z.rx, s.y - Z.ry)) / Z.h < weit && rand(s) && fa < (this.geprueft ? 0.55 : 0.4) && fa + 0.05 < fremd && gr < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps) };
     }).sort((a, b) => a.k - b.k), b = K[0];
     this.kandidaten = K.slice(0, 3).map((q) => [q.s.id, +q.fa.toFixed(2), +q.fremd.toFixed(2), +q.k.toFixed(2)]);
     if (!b || !b.ok || (K[1] && K[1].k - b.k < 0.08)) return null;
@@ -93,8 +93,8 @@ export class Verfolger {
     if (istZiel && this.zielFarbe) { // Überholt jemand anders Gekleidetes: Sieht der Kasten klar eher nach einer schon bekannten anderen Person aus, ist es nicht die Zielperson
       const eigen = Math.min(farbAbstand(this.zielFarbe, q.farbe), farbAbstand(s.farbe, q.farbe)); if (eigen > 0.5) for (const fr of this.andere.values()) if (farbAbstand(fr, q.farbe) + 0.3 < eigen) return 9;
     }
-    if (istZiel && this.zielFarbe && fehlt > 0.25 * this.fps && farbAbstand(this.zielFarbe, q.farbe) > 0.42) return 9; // länger weg: nur die ursprüngliche Kleidung zählt
-    if (istZiel && fehlt > 3 && fa > 0.5) return 9; // nach einem Verlust nur wieder aufnehmen, was auch so aussieht
+    if (istZiel && this.zielFarbe && fehlt > 0.25 * this.fps && farbAbstand(this.zielFarbe, q.farbe) > (this.geprueft ? 0.62 : 0.42)) return 9; // länger weg: nur die ursprüngliche Kleidung zählt
+    if (istZiel && fehlt > 3 && fa > (this.geprueft ? 0.65 : 0.5)) return 9; // nach einem Verlust nur wieder aufnehmen, was auch so aussieht
     return 0.5 * (1 - iou(s.pred || s.kasten(), q.box)) + 0.75 * fa + 0.3 * gr + 0.25 * d;
   }
 }
