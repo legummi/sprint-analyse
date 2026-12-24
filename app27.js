@@ -1061,24 +1061,49 @@ function umgebung(erk, Z, fehlt, s) { // Personen rund um die vorhergesagte Lage
   return doppelteWeg(erk.suche(video, W, H, [Math.max(0, Math.min(W - bw, x - bw / 2)), Math.max(0, Math.min(H - bh, y - bh / 2)), bw, bh], 448).filter((q) => !q.rand));
 }
 // Verfolgung ab einem Startbild (Video steht darauf). Nachbarn bekommen schon hier eigene Spuren.
-function spurStart(erk, start, farbe0, fps) {
+// Trikotfarbe am Skelett (Rumpfviereck, Median in Lab). Damit fällt auf, wenn das Skelett beim Überholen auf jemand anders sitzt.
+// Gemessen mit tests/tools/trikot_pruefen.py: richtige Person höchstens 24, falsche fast immer über 45. Gleich Gekleidete erkennt das nicht.
+const TRIKOT_GRENZE = 34; let trikotCv = null;
+function trikotFarbe(lm) {
+  const P = [11, 12, 24, 23].map((k) => lm[k]); if (Math.min(...P.map((q) => q[2])) < 0.35) return null; const W = state.W, H = state.H, pt = P.map((q) => [q[0] * W, q[1] * H]);
+  const mx = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], sm = mx(pt[0], pt[1]), hm = mx(pt[2], pt[3]), h = Math.hypot(sm[0] - hm[0], sm[1] - hm[1]); if (h < 8) return null;
+  for (const [a, b, m] of [[0, 1, sm], [3, 2, hm]]) if (Math.hypot(pt[a][0] - pt[b][0], pt[a][1] - pt[b][1]) < 0.32 * h) { pt[a] = [m[0] - 0.16 * h, m[1]]; pt[b] = [m[0] + 0.16 * h, m[1]]; } // von der Seite ist der Rumpf schmal: Mindestbreite
+  const xs = pt.map((q) => q[0]), ys = pt.map((q) => q[1]), x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys)), x1 = Math.min(W, Math.max(...xs)), y1 = Math.min(H, Math.max(...ys)); if (x1 - x0 < 3 || y1 - y0 < 3) return null;
+  const s = Math.min(1, 64 / Math.max(x1 - x0, y1 - y0)), w = Math.max(2, Math.round((x1 - x0) * s)), hh = Math.max(2, Math.round((y1 - y0) * s)); if (!trikotCv) { trikotCv = document.createElement('canvas'); trikotCv.width = trikotCv.height = 64; }
+  const cx = trikotCv.getContext('2d', { willReadFrequently: true }); cx.drawImage(video, x0, y0, x1 - x0, y1 - y0, 0, 0, w, hh); const d = cx.getImageData(0, 0, w, hh).data, L = [[], [], []], lin = (v) => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; }, g = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  for (let i = 1; i <= 9; i++) for (let j = 1; j <= 9; j++) { const u = 0.09 + 0.82 * i / 10, v = 0.09 + 0.82 * j / 10, X = (1 - v) * ((1 - u) * pt[0][0] + u * pt[1][0]) + v * ((1 - u) * pt[3][0] + u * pt[2][0]), Y = (1 - v) * ((1 - u) * pt[0][1] + u * pt[1][1]) + v * ((1 - u) * pt[3][1] + u * pt[2][1]), a = Math.floor((X - x0) * s), b = Math.floor((Y - y0) * s);
+    if (a < 0 || b < 0 || a >= w || b >= hh) continue; const o = (b * w + a) * 4, r = lin(d[o]), gr = lin(d[o + 1]), bl = lin(d[o + 2]), fx = g((0.4124 * r + 0.3576 * gr + 0.1805 * bl) / 0.9505), fy = g(0.2126 * r + 0.7152 * gr + 0.0722 * bl), fz = g((0.0193 * r + 0.1192 * gr + 0.9505 * bl) / 1.089); L[0].push((116 * fy - 16) * 2.55); L[1].push(500 * (fx - fy)); L[2].push(200 * (fy - fz)); }
+  if (L[0].length < 20) return null; return L.map((q) => q.sort((a, b) => a - b)[q.length >> 1]);
+}
+const neuesTrikot = () => ({ proben: [], soll: null });
+function trikotPasst(T, lm, sicher) { // false = klar andere Kleidung
+  const c = lm && trikotFarbe(lm); if (!c) return true; const ab = T.soll ? Math.hypot(0.3 * (c[0] - T.soll[0]), c[1] - T.soll[1], c[2] - T.soll[2]) : 0; if (T.proben.length >= 5 && ab > TRIKOT_GRENZE) return false;
+  if (sicher && T.proben.length < 15) { T.proben.push(c); T.soll = [0, 1, 2].map((k) => T.proben.map((q) => q[k]).sort((a, b) => a - b)[T.proben.length >> 1]); } return true;
+}
+// Ein Bild verfolgen, Pose rechnen und das Ergebnis am Trikot gegenprüfen
+async function spurBild(erk, L, f) {
+  const merk = L.V.merken(), { r, funde, s } = spurSchritt(erk, L, f); let q = await poseBild(erk, r.box, r.zustand, funde);
+  if (r.box && !trikotPasst(L.T, q.frame.lm, r.zustand === 'aktiv')) { L.V.ablehnen(merk, r.box, erk.farbe(video, r.box), f, s); q = await poseBild(erk, null, 'verloren', funde); }
+  return { q, r: q.frame.lm ? r : { ...r, box: null } };
+}
+function spurStart(erk, start, farbe0, fps, trikot = neuesTrikot()) {
   const V = new Verfolger(fps, state.W, state.H), sw = new Schwenk(); sw.messe(video, state.W, state.H, [start.box]);
   const Z = V.setzeZiel(start.box, 0, farbe0); for (const q of umgebung(erk, Z, 0, [0, 0])) if (q.score >= 0.4 && !(kastenUeber(q.box, start.box) > 0.5)) V.neu(q.box, 0, erk.farbe(video, q.box));
-  return { V, Z, sw, fps };
+  return { V, Z, sw, fps, T: trikot };
 }
 function spurSchritt(erk, L, f) {
   const { V, Z, sw, fps } = L, W = state.W, H = state.H, fehlt = f - 1 - Z.f, s = sw.messe(video, W, H, V.spuren.filter((q) => f - q.f < 3).map((q) => q.kasten()));
   // Sichtbar: nur um die Person herum suchen. Verloren: Umgebung wächst, dazu das ganze Bild; nach 3 s nur noch in jedem zweiten Fünferblock, das spart Zeit
   let funde = []; if (fehlt < 3 * fps || f % 10 < 5) { funde = umgebung(erk, Z, fehlt, s); if (fehlt > 2) funde = doppelteWeg(funde.concat(erk.sucheUeberall(video, W, H))); }
   for (const q of funde) q.farbe = erk.farbe(video, q.box);
-  return { r: V.schritt(funde, f, s), funde };
+  return { r: V.schritt(funde, f, s), funde, s };
 }
 async function detectFramesNeu(erk, i0, n, fileFps, target, ctx, canvas, prog, targetT) {
   const frames = new Array(n).fill(null).map(() => ({ lm: null, zustand: 'verloren' })), times = new Array(n), lanes = new Array(n).fill(null), W = state.W, H = state.H; state.enh = { tried: 0, used: 0 };
   for (let k = 0; k < n; k++) times[k] = Math.min(state.duration - 0.001, (i0 + k + 0.5) / fileFps);
   const kT = target && targetT != null ? Math.max(0, Math.min(n - 1, Math.round(targetT * fileFps - 0.5) - i0)) : 0; let done = 0, start = null, k0 = kT; const t0 = performance.now();
-  const fertig = async (k, box, zustand, funde) => {
-    const q = await poseBild(erk, box, zustand, funde); frames[k] = q.frame; lanes[k] = q.lane; done++;
+  const fertig = async (k, q) => {
+    frames[k] = q.frame; lanes[k] = q.lane; done++;
     if (ctx && (done % 3 === 0 || done === n)) { ctx.drawImage(video, 0, 0, canvas.width, canvas.height); drawPose(ctx, q.frame.lm, canvas.width, canvas.height); }
     if (done % 3 === 0 || done === n) { const el = (performance.now() - t0) / 1000; prog(`Bild ${done} von ${n}, noch etwa ${Math.ceil(el / done * (n - done))} s${q.frame.zustand === 'verloren' ? ', Person gerade nicht zu sehen' : ''}`, done / n); await sleep(0); }
   };
@@ -1089,13 +1114,13 @@ async function detectFramesNeu(erk, i0, n, fileFps, target, ctx, canvas, prog, t
     if (start) { k0 = k; break; } if (target) break; done++;
   }
   if (!start) return { frames, times, lanes };
-  const farbe0 = erk.farbe(video, start.box);
+  const farbe0 = erk.farbe(video, start.box), trikot = neuesTrikot();
   for (const dir of [1, -1]) {
-    await seekTo(times[k0]); const L = spurStart(erk, start, farbe0, fileFps);
-    if (dir === 1) await fertig(k0, start.box, 'aktiv', [start]);
+    await seekTo(times[k0]); const L = spurStart(erk, start, farbe0, fileFps, trikot);
+    if (dir === 1) { const q = await poseBild(erk, start.box, 'aktiv', [start]); trikotPasst(trikot, q.frame.lm, true); await fertig(k0, q); }
     for (let k = k0 + dir, f = 1; k >= 0 && k < n; k += dir, f++) {
       if (state.cancel) return { frames, times, lanes };
-      await seekTo(times[k]); const { r, funde } = spurSchritt(erk, L, f); await fertig(k, r.box, r.zustand, funde); if (!r.box && L.V.kandidaten) frames[k].kandidaten = L.V.kandidaten;
+      await seekTo(times[k]); const { r, q } = await spurBild(erk, L, f); await fertig(k, q); if (!r.box && L.V.kandidaten) frames[k].kandidaten = L.V.kandidaten;
     }
   }
   return { frames, times, lanes, k0 };
@@ -1111,15 +1136,15 @@ async function neuVerfolgen(erk, k0, pt, fest, prog) {
   await seekTo(times[k0]); const start = personAnStelle(erk, pt); if (!start) return { grund: 'leer' };
   if (alt[k0].lm && gleich(alt[k0], start.box)) return { grund: 'schon' };
   const falsch = !!alt[k0].lm, frames = alt.slice(), lanes = (state.laneDet || new Array(n).fill(null)).slice(), farbe0 = erk.farbe(video, start.box), neu = [];
-  const setze = async (k, box, z, funde) => { const q = await poseBild(erk, box, z, funde); frames[k] = q.frame; lanes[k] = q.lane; neu.push(k); if (neu.length % 3 === 0) { prog(`${neu.length} Bilder neu verfolgt`, null, q.frame.lm); await sleep(0); } };
+  const trikot = neuesTrikot(), setze = async (k, q) => { frames[k] = q.frame; lanes[k] = q.lane; neu.push(k); if (neu.length % 3 === 0) { prog(`${neu.length} Bilder neu verfolgt`, null, q.frame.lm); await sleep(0); } };
   for (const dir of [1, -1]) {
-    await seekTo(times[k0]); const L = spurStart(erk, start, farbe0, fps); if (dir === 1) await setze(k0, start.box, 'aktiv', [start]);
+    await seekTo(times[k0]); const L = spurStart(erk, start, farbe0, fps, trikot); if (dir === 1) { const q = await poseBild(erk, start.box, 'aktiv', [start]); trikotPasst(trikot, q.frame.lm, true); await setze(k0, q); }
     let ersetzen = falsch; // solange das falsche Stück zusammenhängt
     for (let k = k0 + dir, f = 1; k >= 0 && k < n; k += dir, f++) {
       if (state.cancel) return { grund: 'abbruch' };
       if (!alt[k].lm) ersetzen = false; if (alt[k].lm && (!ersetzen || fest.has(k))) break;
-      await seekTo(times[k]); const { r, funde } = spurSchritt(erk, L, f); if (r.box && alt[k].lm && gleich(alt[k], r.box)) break;
-      await setze(k, r.box, r.zustand, funde);
+      await seekTo(times[k]); const { r, q } = await spurBild(erk, L, f); if (r.box && alt[k].lm && gleich(alt[k], r.box)) break;
+      await setze(k, q);
     }
   }
   return { frames, lanes, neu: neu.sort((a, b) => a - b), erkannt: neu.filter((k) => frames[k].lm).length, falsch };

@@ -36,6 +36,12 @@ export class Verfolger {
   constructor(fps, W = 0, H = 0) { this.fps = fps; this.W = W; this.H = H; this.neuAuf = false; this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; this.andere = new Map(); this.zurueck = 0; }
   // Zielperson beim Antippen festlegen
   setzeZiel(box, f, farbe) { const s = this.neu(box, f, farbe); this.ziel = s; this.zielFarbe = farbe ? farbe.slice() : null; return s; }
+  // Für die Prüfung danach (Trikot am Skelett): Stand vor dem Bild merken und bei falscher Person dorthin zurück. Der Kasten bekommt eine eigene Spur als „jemand anderes“.
+  merken() { const Z = this.ziel, m = {}; for (const k of ['x', 'y', 'rx', 'ry', 'w', 'h', 'vh', 'f', 'box', 'treffer']) m[k] = Z[k]; m.v = Z.v.slice(); m.farbe = Z.farbe && Z.farbe.slice(); return { m, neuAuf: this.neuAuf, zurueck: this.zurueck }; }
+  ablehnen(merk, box, farbe, f, schwenk = [0, 0]) {
+    const Z = this.ziel; Object.assign(Z, merk.m); Z.voraus(schwenk, f - Z.f); this.neuAuf = merk.neuAuf; this.zurueck = merk.zurueck;
+    const s = this.neu(box, f, farbe); s.treffer = 3; if (farbe) this.andere.set(s.id, farbe); return s;
+  }
   neu(box, f, farbe) { const s = new Spur(++this.n, box, f, farbe); this.spuren.push(s); return s; }
   // Ein Bild: funde = [{ box, score, farbe }] in Pixeln, schwenk = Bildverschiebung seit dem letzten Bild.  -> { zustand, box, grund }
   schritt(funde, f, schwenk = [0, 0]) {
