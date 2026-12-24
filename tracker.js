@@ -86,6 +86,12 @@ export class Verfolger {
     const Z = this.ziel, fehlt = f - Z.f; if (fehlt < 4) return []; const h = this.volleHoehe(), weit = 0.6 + 2 * fehlt / this.fps, rand = this.randPasst();
     return this.spuren.filter((s) => s !== Z && s.f === f && s.treffer >= 3 && !this.zugleich.has(s.id) && this.ort(s) / h < weit && (rand(s) || this.imBild(s) / h < weit) && Math.abs(Math.log(s.h / h)) < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps)).sort((a, b) => farbAbstand(this.zielFarbe, a.farbe) - farbAbstand(this.zielFarbe, b.farbe)).slice(0, 3);
   }
+  // Kann hier überhaupt jemand vertauscht worden sein? Nur nach einer Lücke, oder wenn in der letzten Sekunde jemand direkt neben der Zielperson verschwunden ist.
+  // Sonst zählt die lückenlose Spur mehr als die Farbe: Startstellung, Rücken oder Schatten sehen anders aus, sind aber dieselbe Person.
+  tauschMoeglich(f) {
+    const Z = this.ziel, b = Z.box; if (this.neuAuf || !b) return true; const m = 0.15 * hoehe(b);
+    return this.spuren.some((s) => { if (s === Z || s.treffer < 3 || s.f === f || f - s.f > this.fps || s.h < 0.5 * Z.h) return false; const k = s.kasten(); return k[0] < b[2] + m && k[2] > b[0] - m && k[1] < b[3] + m && k[3] > b[1] - m; });
+  }
   // Die App hat die Zielperson in diesem Bild am Trikot bestätigt: Wer jetzt gleichzeitig daneben zu sehen ist, ist sicher jemand anderes.
   // Ohne Bestätigung nicht, sonst gilt nach einem kurzen Irrtum ausgerechnet die Zielperson als „jemand anderes“.
   bestaetigt(f) { const Z = this.ziel; for (const s of this.spuren) if (s !== Z && s.f === f && s.treffer >= 3 && !s.gemischt && iou(s.box, Z.box) < 0.3) this.zugleich.add(s.id); }

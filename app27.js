@@ -1085,15 +1085,15 @@ const neuesTrikot = () => ({ ansichten: [], n: 0 });
 const kleidAbstand = (a, b) => { let s = 0, n = 0; for (let i = 0; i < 4; i++) if (a[i] && b[i]) { s += (a[i][0] - b[i][0]) ** 2 + (a[i][1] - b[i][1]) ** 2 + (a[i][2] - b[i][2]) ** 2; n++; } return Math.sqrt(s / n); };
 const ansichtAbstand = (T, c) => (T.ansichten.length ? Math.min(...T.ansichten.map((q) => kleidAbstand(c, q))) : 0);
 const trikotAbstand = (T, lm) => { const c = trikotFarbe(lm); return c ? ansichtAbstand(T, c) : null; };
-function trikotPasst(T, lm, sicher) { // false = klar andere Kleidung
+function trikotPasst(T, lm, sicher, tausch = true) { // false = klar andere Kleidung
   T.belegt = false; const c = lm && trikotFarbe(lm); if (!c) return true; const ab = ansichtAbstand(T, c);
-  if (T.n >= 5 && ab > TRIKOT_GRENZE) return false; T.belegt = T.n >= 1 && ab <= TRIKOT_WOHL;
+  if (T.n >= 5 && ab > TRIKOT_GRENZE && tausch) return false; T.belegt = T.n >= 1 && ab <= TRIKOT_WOHL;
   if (sicher) { if (T.ansichten.length < 24 && (T.n < 5 || ab > 6)) T.ansichten.push(c); T.n++; } return true;
 }
 // Ein Bild verfolgen, Pose rechnen und das Ergebnis am Trikot gegenprüfen
 async function spurBild(erk, L, f) {
   L.V.nurTrikot = L.T.n >= 5; const merk = L.V.merken(), { r, funde, s } = spurSchritt(erk, L, f); let q = await poseBild(erk, r.box, r.zustand, funde);
-  if (r.box && !trikotPasst(L.T, q.frame.lm, r.zustand === 'aktiv')) { L.pruef = 'abgelehnt'; L.V.ablehnen(merk, r.box, erk.farbe(video, r.box), f, s); q = await poseBild(erk, null, 'verloren', funde); }
+  if (r.box && !trikotPasst(L.T, q.frame.lm, r.zustand === 'aktiv', L.V.tauschMoeglich(f))) { L.pruef = 'abgelehnt'; L.V.ablehnen(merk, r.box, erk.farbe(video, r.box), f, s); q = await poseBild(erk, null, 'verloren', funde); }
   if (r.box && q.frame.lm && r.zustand === 'aktiv' && L.T.belegt) L.V.bestaetigt(f);
   if (!q.frame.lm && !r.box && L.T.n >= 5 && (f % 2 === 0 || L.V.spuren.some((s) => s.passt && s.f === f))) { const w = await amTrikotFinden(erk, L, f, funde); if (w) return w; }
   return { q, r: q.frame.lm ? r : { ...r, box: null } };
