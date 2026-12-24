@@ -1100,7 +1100,7 @@ async function spurBild(erk, L, f) {
 }
 // Verloren: mögliche Personen am Trikot prüfen. Übernommen wird nur, wer in zwei geprüften Bildern klar passt, während kein anderer Kandidat ähnlich aussieht.
 async function amTrikotFinden(erk, L, f, funde) {
-  const K = []; for (const s of L.V.moegliche(f)) { const q = await poseBild(erk, s.box, 'unsicher', funde), ab = q.frame.lm ? trikotAbstand(L.T, q.frame.lm) : null; if (ab != null) K.push({ s, q, ab }); }
+  const K = []; for (const s of L.V.moegliche(f)) { if (s.anders && f - s.anders[0] < 10) { K.push({ s, ab: s.anders[1] }); continue; } /* eben klar anders gekleidet: nicht jedes Mal neu rechnen */ const q = await poseBild(erk, s.box, 'unsicher', funde), ab = q.frame.lm ? trikotAbstand(L.T, q.frame.lm) : null; if (ab != null) { K.push({ s, q, ab }); s.anders = ab > TRIKOT_GRENZE ? [f, ab] : null; } }
   L.pruef = K.map((k) => [k.s.id, Math.round(k.ab)]); K.sort((a, b) => a.ab - b.ab); const b = K[0]; if (!b) return null;
   const klar = b.ab <= TRIKOT_KLAR && !(K[1] && K[1].ab < b.ab + TRIKOT_KLAR), wohl = b.ab <= TRIKOT_WOHL && K[1] && K[1].ab > b.ab + 15; // wohl: etwas anderes Licht, aber als Einziger unter mehreren ähnlich
   if ((!klar && !wohl) || L.V.naeher(b.s, f).some((s) => !K.some((k) => k.s === s))) return null; // auch nicht, wenn jemand näher dran ist, dessen Trikot gerade nicht zu sehen ist
