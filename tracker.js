@@ -69,8 +69,9 @@ export class Verfolger {
   wiederfinden(f) {
     const Z = this.ziel, fehlt = f - Z.f; if (fehlt < 4 || !this.zielFarbe) return null;
     const weit = 0.6 + 2 * fehlt / this.fps, { W, H } = this, rand = (s) => { if (!W) return true; const b = s.erst, m = 0.5 * hoehe(b); return !(Z.x > W && b[2] < W - m) && !(Z.x < 0 && b[0] > m) && !(Z.y > H && b[3] < H - m) && !(Z.y < 0 && b[1] > m); };
+    const da = new Set(this.spuren.filter((s) => s.f === f).map((s) => s.id)); // wer gerade woanders zu sehen ist, kann nicht dieser Kandidat sein
     const K = this.spuren.filter((s) => s !== Z && s.f === f && s.start > Z.f && s.treffer >= 3 && !this.andere.has(s.id)).map((s) => {
-      const fa = Math.min(farbAbstand(this.zielFarbe, s.farbe), farbAbstand(Z.farbe, s.farbe)), fremd = Math.min(1, ...[...this.andere.values()].map((q) => farbAbstand(q, s.farbe))), gr = Math.abs(Math.log(s.h / Z.h)), d = Math.hypot(s.x - Z.x, s.y - Z.y) / Math.max(s.h, Z.h);
+      const fa = Math.min(farbAbstand(this.zielFarbe, s.farbe), farbAbstand(Z.farbe, s.farbe)), fremd = Math.min(1, ...[...this.andere].filter(([id]) => !da.has(id)).map(([, q]) => farbAbstand(q, s.farbe))), gr = Math.abs(Math.log(s.h / Z.h)), d = Math.hypot(s.x - Z.x, s.y - Z.y) / Math.max(s.h, Z.h);
       return { s, fa, fremd, k: fa + 0.12 * gr + 0.02 * Math.min(d, 8), ok: Math.min(Math.hypot(s.x - Z.x, s.y - Z.y), Math.hypot(s.x - Z.rx, s.y - Z.ry)) / Z.h < weit && rand(s) && fa < 0.4 && fa + 0.05 < fremd && gr < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps) };
     }).sort((a, b) => a.k - b.k), b = K[0];
     this.kandidaten = K.slice(0, 3).map((q) => [q.s.id, +q.fa.toFixed(2), +q.fremd.toFixed(2), +q.k.toFixed(2)]);
