@@ -1093,7 +1093,7 @@ function trikotPasst(T, lm, sicher, tausch = true) { // false = klar andere Klei
 // Ein Bild verfolgen, Pose rechnen und das Ergebnis am Trikot gegenprüfen
 async function spurBild(erk, L, f) {
   L.V.nurTrikot = L.T.n >= 5; const merk = L.V.merken(), { r, funde, s } = spurSchritt(erk, L, f); let q = await poseBild(erk, r.box, r.zustand, funde);
-  if (r.box && !trikotPasst(L.T, q.frame.lm, r.zustand === 'aktiv', L.V.tauschMoeglich(f))) { L.pruef = 'abgelehnt'; L.V.ablehnen(merk, r.box, erk.farbe(video, r.box), f, s); q = await poseBild(erk, null, 'verloren', funde); }
+  if (r.box && !trikotPasst(L.T, q.frame.lm, r.zustand === 'aktiv', L.V.tauschMoeglich(f, r.farbe))) { L.pruef = 'abgelehnt'; L.V.ablehnen(merk, r.box, erk.farbe(video, r.box), f, s); q = await poseBild(erk, null, 'verloren', funde); }
   if (r.box && q.frame.lm && r.zustand === 'aktiv' && L.T.belegt) L.V.bestaetigt(f);
   if (!q.frame.lm && !r.box && L.T.n >= 5 && (f % 2 === 0 || L.V.spuren.some((s) => s.passt && s.f === f))) { const w = await amTrikotFinden(erk, L, f, funde); if (w) return w; }
   return { q, r: q.frame.lm ? r : { ...r, box: null } };

@@ -71,7 +71,7 @@ export class Verfolger {
     // Jemand war eben noch hier und ist jetzt nicht mehr einzeln zu sehen: Dann verdecken sich die beiden, und der Kasten kann beide enthalten
     const b = zielFund.box, verdeckt = this.spuren.some((s) => { if (s === Z || s.treffer < 3 || s.f === f || f - s.f > 0.4 * this.fps || s.h < 0.6 * Z.h) return false; const k = s.kasten(), w = Math.min(b[2], k[2]) - Math.max(b[0], k[0]), h = Math.min(b[3], k[3]) - Math.max(b[1], k[1]); return w > 0 && h > 0 && w * h > 0.5 * Math.min((b[2] - b[0]) * (b[3] - b[1]), (k[2] - k[0]) * (k[3] - k[1])); });
     const unsicher = verdeckt || this.neuAuf || this.zurueck > 0 || ueber > 0.45 || abstand2 < 0.08 || fremd > 0.62;
-    return { zustand: unsicher ? 'unsicher' : 'aktiv', box: zielFund.box, ueber, fremd, neuAuf: this.neuAuf };
+    return { zustand: unsicher ? 'unsicher' : 'aktiv', box: zielFund.box, farbe: zielFund.farbe, ueber, fremd, neuAuf: this.neuAuf };
   }
   // Nach einer Verdeckung: Lage und Größe sind dann oft nicht mehr vorhersagbar. Wieder aufgenommen wird nur eine Spur, die
   // (1) erst nach dem Verlust entstanden ist, also nicht gleichzeitig mit der Zielperson zu sehen war, (2) mehrere Bilder lang besteht,
@@ -87,10 +87,10 @@ export class Verfolger {
     return this.spuren.filter((s) => s !== Z && s.f === f && s.treffer >= 3 && !this.zugleich.has(s.id) && this.ort(s) / h < weit && (rand(s) || this.imBild(s) / h < weit) && Math.abs(Math.log(s.h / h)) < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps)).sort((a, b) => farbAbstand(this.zielFarbe, a.farbe) - farbAbstand(this.zielFarbe, b.farbe)).slice(0, 3);
   }
   // Kann hier überhaupt jemand vertauscht worden sein? Nur nach einer Lücke, oder wenn in der letzten Sekunde jemand direkt neben der Zielperson verschwunden ist.
-  // Sonst zählt die lückenlose Spur mehr als die Farbe: Startstellung, Rücken oder Schatten sehen anders aus, sind aber dieselbe Person.
-  tauschMoeglich(f) {
+  // und der Kasten jetzt mindestens so sehr nach dieser Person aussieht wie nach der Zielperson. Sonst zählt die lückenlose Spur mehr als die Farbe: Startstellung, Rücken oder Schatten sehen anders aus, sind aber dieselbe Person.
+  tauschMoeglich(f, farbe) {
     const Z = this.ziel, b = Z.box; if (this.neuAuf || !b) return true; const m = 0.15 * hoehe(b);
-    return this.spuren.some((s) => { if (s === Z || s.treffer < 3 || s.f === f || f - s.f > this.fps || s.h < 0.5 * Z.h) return false; const k = s.kasten(); return k[0] < b[2] + m && k[2] > b[0] - m && k[1] < b[3] + m && k[3] > b[1] - m; });
+    return this.spuren.some((s) => { if (s === Z || s.treffer < 3 || s.f === f || f - s.f > this.fps || s.h < 0.5 * Z.h) return false; if (farbe && farbAbstand(s.farbe, farbe) > Math.min(farbAbstand(Z.farbe, farbe), farbAbstand(this.zielFarbe, farbe)) + 0.1) return false; const k = s.kasten(); return k[0] < b[2] + m && k[2] > b[0] - m && k[1] < b[3] + m && k[3] > b[1] - m; });
   }
   // Die App hat die Zielperson in diesem Bild am Trikot bestätigt: Wer jetzt gleichzeitig daneben zu sehen ist, ist sicher jemand anderes.
   // Ohne Bestätigung nicht, sonst gilt nach einem kurzen Irrtum ausgerechnet die Zielperson als „jemand anderes“.
