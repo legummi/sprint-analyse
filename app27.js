@@ -1062,8 +1062,8 @@ function umgebung(erk, Z, fehlt, s) { // Personen rund um die vorhergesagte Lage
 }
 // Verfolgung ab einem Startbild (Video steht darauf). Nachbarn bekommen schon hier eigene Spuren.
 // Trikotfarbe am Skelett (Rumpfviereck, Median in Lab). Damit fällt auf, wenn das Skelett beim Überholen auf jemand anders sitzt.
-// Gemessen mit tests/tools/trikot_pruefen.py: richtige Person höchstens 24, falsche fast immer über 45. Gleich Gekleidete erkennt das nicht.
-const TRIKOT_GRENZE = 34; let trikotCv = null;
+// Gemessen mit tests/tools/trikot_pruefen.py: richtige Person höchstens 22, falsche fast immer über 40. Gleich Gekleidete erkennt das nicht.
+const TRIKOT_GRENZE = 30; let trikotCv = null;
 function trikotFarbe(lm) {
   const P = [11, 12, 24, 23].map((k) => lm[k]); if (Math.min(...P.map((q) => q[2])) < 0.35) return null; const W = state.W, H = state.H, pt = P.map((q) => [q[0] * W, q[1] * H]);
   const mx = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], sm = mx(pt[0], pt[1]), hm = mx(pt[2], pt[3]), h = Math.hypot(sm[0] - hm[0], sm[1] - hm[1]); if (h < 8) return null;
@@ -1075,10 +1075,13 @@ function trikotFarbe(lm) {
     if (a < 0 || b < 0 || a >= w || b >= hh) continue; const o = (b * w + a) * 4, r = lin(d[o]), gr = lin(d[o + 1]), bl = lin(d[o + 2]), fx = g((0.4124 * r + 0.3576 * gr + 0.1805 * bl) / 0.9505), fy = g(0.2126 * r + 0.7152 * gr + 0.0722 * bl), fz = g((0.0193 * r + 0.1192 * gr + 0.9505 * bl) / 1.089); L[0].push((116 * fy - 16) * 2.55); L[1].push(500 * (fx - fy)); L[2].push(200 * (fy - fz)); }
   if (L[0].length < 20) return null; return L.map((q) => q.sort((a, b) => a - b)[q.length >> 1]);
 }
-const neuesTrikot = () => ({ proben: [], soll: null });
+// Das Trikot sieht je nach Blickrichtung und Licht anders aus. Deshalb bis zu 24 Ansichten merken, es zählt die ähnlichste.
+const neuesTrikot = () => ({ ansichten: [], n: 0 });
 function trikotPasst(T, lm, sicher) { // false = klar andere Kleidung
-  const c = lm && trikotFarbe(lm); if (!c) return true; const ab = T.soll ? Math.hypot(0.3 * (c[0] - T.soll[0]), c[1] - T.soll[1], c[2] - T.soll[2]) : 0; if (T.proben.length >= 5 && ab > TRIKOT_GRENZE) return false;
-  if (sicher && T.proben.length < 15) { T.proben.push(c); T.soll = [0, 1, 2].map((k) => T.proben.map((q) => q[k]).sort((a, b) => a - b)[T.proben.length >> 1]); } return true;
+  const c = lm && trikotFarbe(lm); if (!c) return true;
+  const ab = T.ansichten.length ? Math.min(...T.ansichten.map((q) => Math.hypot(0.3 * (c[0] - q[0]), c[1] - q[1], c[2] - q[2]))) : 0;
+  if (T.n >= 5 && ab > TRIKOT_GRENZE) return false;
+  if (sicher) { if (T.ansichten.length < 24 && (T.n < 5 || ab > 6)) T.ansichten.push(c); T.n++; } return true;
 }
 // Ein Bild verfolgen, Pose rechnen und das Ergebnis am Trikot gegenprüfen
 async function spurBild(erk, L, f) {
