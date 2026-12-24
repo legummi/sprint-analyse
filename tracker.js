@@ -57,7 +57,9 @@ export class Verfolger {
     if (zielFund) { this.zurueck = this.zurueck > 0 ? this.zurueck - 1 : 0; for (const s of this.spuren) if (s !== Z && s.f === f && s.treffer >= 3) this.andere.set(s.id, s.farbe); }
     else { const r = this.wiederfinden(f); if (!r) return { zustand: 'verloren', box: null, fehlt: f - Z.f }; zielFund = r; this.zurueck = 6; this.neuAuf = true; }
     const ueber = Math.max(0, ...funde.filter((o) => o !== zielFund).map((o) => iou(o.box, zielFund.box))), fremd = farbAbstand(this.zielFarbe, zielFund.farbe);
-    const unsicher = this.neuAuf || this.zurueck > 0 || ueber > 0.45 || abstand2 < 0.08 || fremd > 0.62;
+    // Jemand war eben noch hier und ist jetzt nicht mehr einzeln zu sehen: Dann verdecken sich die beiden, und der Kasten kann beide enthalten
+    const b = zielFund.box, verdeckt = this.spuren.some((s) => { if (s === Z || s.treffer < 3 || s.f === f || f - s.f > 0.4 * this.fps || s.h < 0.6 * Z.h) return false; const k = s.kasten(), w = Math.min(b[2], k[2]) - Math.max(b[0], k[0]), h = Math.min(b[3], k[3]) - Math.max(b[1], k[1]); return w > 0 && h > 0 && w * h > 0.5 * Math.min((b[2] - b[0]) * (b[3] - b[1]), (k[2] - k[0]) * (k[3] - k[1])); });
+    const unsicher = verdeckt || this.neuAuf || this.zurueck > 0 || ueber > 0.45 || abstand2 < 0.08 || fremd > 0.62;
     return { zustand: unsicher ? 'unsicher' : 'aktiv', box: zielFund.box, ueber, fremd, neuAuf: this.neuAuf };
   }
   // Nach einer Verdeckung: Lage und Größe sind dann oft nicht mehr vorhersagbar. Wieder aufgenommen wird nur eine Spur, die
@@ -83,7 +85,7 @@ export class Verfolger {
     const weit = 0.35 + 0.035 * Math.min(fehlt, 2 * this.fps / 3); if (d > weit || gr > 0.5 + 0.01 * Math.min(fehlt, 30)) return 9;
     const fa = istZiel && this.zielFarbe ? Math.min(1, 0.5 * farbAbstand(s.farbe, q.farbe) + 0.5 * farbAbstand(this.zielFarbe, q.farbe)) : farbAbstand(s.farbe, q.farbe);
     if (istZiel && this.zielFarbe) { // Überholt jemand anders Gekleidetes: Sieht der Kasten klar eher nach einer schon bekannten anderen Person aus, ist es nicht die Zielperson
-      const eigen = Math.min(farbAbstand(this.zielFarbe, q.farbe), farbAbstand(s.farbe, q.farbe)); if (eigen > 0.6) for (const fr of this.andere.values()) if (farbAbstand(fr, q.farbe) + 0.3 < eigen) return 9;
+      const eigen = Math.min(farbAbstand(this.zielFarbe, q.farbe), farbAbstand(s.farbe, q.farbe)); if (eigen > 0.5) for (const fr of this.andere.values()) if (farbAbstand(fr, q.farbe) + 0.3 < eigen) return 9;
     }
     if (istZiel && this.zielFarbe && fehlt > 0.25 * this.fps && farbAbstand(this.zielFarbe, q.farbe) > 0.42) return 9; // länger weg: nur die ursprüngliche Kleidung zählt
     if (istZiel && fehlt > 3 && fa > 0.5) return 9; // nach einem Verlust nur wieder aufnehmen, was auch so aussieht
