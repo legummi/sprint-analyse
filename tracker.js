@@ -33,7 +33,7 @@ class Spur {
 }
 
 export class Verfolger {
-  constructor(fps, W = 0, H = 0) { this.fps = fps; this.W = W; this.H = H; this.neuAuf = false; this.geprueft = false; /* true: nach jedem Bild prüft die App das Trikot am Skelett, dann dürfen die groben Farbgrenzen lockerer sein */ this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; this.andere = new Map(); this.zurueck = 0; this.hoehen = []; this.nurTrikot = false; /* true: nicht nach der groben Kastenfarbe wieder aufnehmen, das übernimmt die Trikotsuche der App */ }
+  constructor(fps, W = 0, H = 0) { this.fps = fps; this.W = W; this.H = H; this.neuAuf = false; this.geprueft = false; /* true: nach jedem Bild prüft die App das Trikot am Skelett, dann dürfen die groben Farbgrenzen lockerer sein */ this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; this.andere = new Map(); this.zurueck = 0; this.hoehen = []; this.zugleich = new Set(); this.nurTrikot = false; /* true: nicht nach der groben Kastenfarbe wieder aufnehmen, das übernimmt die Trikotsuche der App */ }
   // Zielperson beim Antippen festlegen
   setzeZiel(box, f, farbe) { const s = this.neu(box, f, farbe); this.ziel = s; this.zielFarbe = farbe ? farbe.slice() : null; return s; }
   // Für die Prüfung danach (Trikot am Skelett): Stand vor dem Bild merken und bei falscher Person dorthin zurück. Der Kasten bekommt eine eigene Spur als „jemand anderes“.
@@ -84,9 +84,12 @@ export class Verfolger {
   // Wer nach Ort, Größe und Bildrand die verlorene Person sein könnte (ohne Farbe). Die App prüft diese am Trikot und ruft dann uebernehmen() auf.
   moegliche(f) {
     const Z = this.ziel, fehlt = f - Z.f; if (fehlt < 4) return []; const h = this.volleHoehe(), weit = 0.6 + 2 * fehlt / this.fps, rand = this.randPasst();
-    return this.spuren.filter((s) => s !== Z && s.f === f && s.start > Z.f && s.treffer >= 3 && !this.andere.has(s.id) && this.ort(s) / h < weit && (rand(s) || this.imBild(s) / h < weit) && Math.abs(Math.log(s.h / h)) < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps)).sort((a, b) => farbAbstand(this.zielFarbe, a.farbe) - farbAbstand(this.zielFarbe, b.farbe)).slice(0, 3);
+    return this.spuren.filter((s) => s !== Z && s.f === f && s.treffer >= 3 && !this.zugleich.has(s.id) && this.ort(s) / h < weit && (rand(s) || this.imBild(s) / h < weit) && Math.abs(Math.log(s.h / h)) < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps)).sort((a, b) => farbAbstand(this.zielFarbe, a.farbe) - farbAbstand(this.zielFarbe, b.farbe)).slice(0, 3);
   }
-  naeher(b, f) { const Z = this.ziel, h = this.volleHoehe(), d = this.ort(b); return this.spuren.filter((s) => s !== Z && s !== b && s.f === f && s.start > Z.f && !this.andere.has(s.id) && s.h > 0.25 * h && s.h < 2 * h && this.ort(s) < d); }
+  // Die App hat die Zielperson in diesem Bild am Trikot bestätigt: Wer jetzt gleichzeitig daneben zu sehen ist, ist sicher jemand anderes.
+  // Ohne Bestätigung nicht, sonst gilt nach einem kurzen Irrtum ausgerechnet die Zielperson als „jemand anderes“.
+  bestaetigt(f) { const Z = this.ziel; for (const s of this.spuren) if (s !== Z && s.f === f && s.treffer >= 3 && !s.gemischt && iou(s.box, Z.box) < 0.3) this.zugleich.add(s.id); }
+  naeher(b, f) { const Z = this.ziel, h = this.volleHoehe(), d = this.ort(b); return this.spuren.filter((s) => s !== Z && s !== b && s.f === f && !this.zugleich.has(s.id) && s.h > 0.25 * h && s.h < 2 * h && this.ort(s) < d); }
   uebernehmen(s, f) { const Z = this.ziel; this.spuren = this.spuren.filter((q) => q !== s); for (const k of ['x', 'y', 'rx', 'ry', 'w', 'h', 'v', 'vh', 'f', 'box', 'treffer']) Z[k] = s[k]; this.zurueck = 6; this.neuAuf = true; this.hoehen = [[f, hoehe(s.box)]]; return { zustand: 'unsicher', box: s.box, neuAuf: true }; }
   randPasst() { const Z = this.ziel, { W, H } = this; return (s) => { if (!W) return true; const b = s.erst, m = 0.5 * hoehe(b); return !(Z.x > W && b[2] < W - m) && !(Z.x < 0 && b[0] > m) && !(Z.y > H && b[3] < H - m) && !(Z.y < 0 && b[1] > m); }; }
   wiederfinden(f) {
