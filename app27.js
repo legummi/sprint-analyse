@@ -1061,23 +1061,29 @@ function umgebung(erk, Z, fehlt, s) { // Personen rund um die vorhergesagte Lage
   return doppelteWeg(erk.suche(video, W, H, [Math.max(0, Math.min(W - bw, x - bw / 2)), Math.max(0, Math.min(H - bh, y - bh / 2)), bw, bh], 448).filter((q) => !q.rand));
 }
 // Verfolgung ab einem Startbild (Video steht darauf). Nachbarn bekommen schon hier eigene Spuren.
-// Trikotfarbe am Skelett (Rumpfviereck, Median in Lab). Damit fällt auf, wenn das Skelett beim Überholen auf jemand anders sitzt.
-// Gemessen mit tests/tools/trikot_pruefen.py: richtige Person höchstens 22, falsche fast immer über 40. Gleich Gekleidete erkennt das nicht.
-const TRIKOT_GRENZE = 30, TRIKOT_KLAR = 12; let trikotCv = null;
+// Kleidung am Skelett: Schulterstreifen, Brust, Bauch und Hose, je Median in Lab. Damit fällt auf, wenn das Skelett beim Überholen auf jemand anders sitzt.
+// Ein einziger Wert für den ganzen Rumpf reicht nicht: Bei gleicher Startnummer misst er nur die Nummer. Verglichen mit tests/tools/kleidung_vergleichen.py:
+// dieselbe Person meist unter 12 und in 98 % der Fälle unter 24, andere nur in 2 % unter 9. Gleich Gekleidete erkennt das nicht.
+const TRIKOT_GRENZE = 30, TRIKOT_KLAR = 9; let trikotCv = null;
 function trikotFarbe(lm) {
   const P = [11, 12, 24, 23].map((k) => lm[k]); if (Math.min(...P.map((q) => q[2])) < 0.35) return null; const W = state.W, H = state.H, pt = P.map((q) => [q[0] * W, q[1] * H]);
-  const mx = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], sm = mx(pt[0], pt[1]), hm = mx(pt[2], pt[3]), h = Math.hypot(sm[0] - hm[0], sm[1] - hm[1]); if (h < 8) return null;
+  const zw = (a, b, t) => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], sm = zw(pt[0], pt[1], 0.5), hm = zw(pt[2], pt[3], 0.5), h = Math.hypot(sm[0] - hm[0], sm[1] - hm[1]); if (h < 8) return null;
   for (const [a, b, m] of [[0, 1, sm], [3, 2, hm]]) if (Math.hypot(pt[a][0] - pt[b][0], pt[a][1] - pt[b][1]) < 0.32 * h) { pt[a] = [m[0] - 0.16 * h, m[1]]; pt[b] = [m[0] + 0.16 * h, m[1]]; } // von der Seite ist der Rumpf schmal: Mindestbreite
-  const xs = pt.map((q) => q[0]), ys = pt.map((q) => q[1]), x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys)), x1 = Math.min(W, Math.max(...xs)), y1 = Math.min(H, Math.max(...ys)); if (x1 - x0 < 3 || y1 - y0 < 3) return null;
-  const s = Math.min(1, 64 / Math.max(x1 - x0, y1 - y0)), w = Math.max(2, Math.round((x1 - x0) * s)), hh = Math.max(2, Math.round((y1 - y0) * s)); if (!trikotCv) { trikotCv = document.createElement('canvas'); trikotCv.width = trikotCv.height = 64; }
-  const cx = trikotCv.getContext('2d', { willReadFrequently: true }); cx.drawImage(video, x0, y0, x1 - x0, y1 - y0, 0, 0, w, hh); const d = cx.getImageData(0, 0, w, hh).data, L = [[], [], []], lin = (v) => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; }, g = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-  for (let i = 1; i <= 9; i++) for (let j = 1; j <= 9; j++) { const u = 0.09 + 0.82 * i / 10, v = 0.09 + 0.82 * j / 10, X = (1 - v) * ((1 - u) * pt[0][0] + u * pt[1][0]) + v * ((1 - u) * pt[3][0] + u * pt[2][0]), Y = (1 - v) * ((1 - u) * pt[0][1] + u * pt[1][1]) + v * ((1 - u) * pt[3][1] + u * pt[2][1]), a = Math.floor((X - x0) * s), b = Math.floor((Y - y0) * s);
-    if (a < 0 || b < 0 || a >= w || b >= hh) continue; const o = (b * w + a) * 4, r = lin(d[o]), gr = lin(d[o + 1]), bl = lin(d[o + 2]), fx = g((0.4124 * r + 0.3576 * gr + 0.1805 * bl) / 0.9505), fy = g(0.2126 * r + 0.7152 * gr + 0.0722 * bl), fz = g((0.0193 * r + 0.1192 * gr + 0.9505 * bl) / 1.089); L[0].push((116 * fy - 16) * 2.55); L[1].push(500 * (fx - fy)); L[2].push(200 * (fy - fz)); }
-  if (L[0].length < 20) return null; return L.map((q) => q.sort((a, b) => a - b)[q.length >> 1]);
+  const streifen = (t0, t1) => [[zw(pt[0], pt[3], t0), zw(pt[1], pt[2], t0), zw(pt[1], pt[2], t1), zw(pt[0], pt[3], t1)]], hose = [];
+  for (const [hu, kn] of [[23, 25], [24, 26]]) if (lm[kn][2] > 0.35) { const a = [lm[hu][0] * W, lm[hu][1] * H], b = zw(a, [lm[kn][0] * W, lm[kn][1] * H], 0.4), d = 0.09 * h; hose.push([[a[0] - d, a[1]], [a[0] + d, a[1]], [b[0] + d, b[1]], [b[0] - d, b[1]]]); }
+  const teile = [streifen(0.05, 0.38), streifen(0.35, 0.7), streifen(0.7, 1), hose], alle = teile.flat(2), xs = alle.map((q) => q[0]), ys = alle.map((q) => q[1]), x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys)), x1 = Math.min(W, Math.max(...xs)), y1 = Math.min(H, Math.max(...ys)); if (x1 - x0 < 3 || y1 - y0 < 3) return null;
+  const s = Math.min(1, 96 / Math.max(x1 - x0, y1 - y0)), w = Math.max(2, Math.round((x1 - x0) * s)), hh = Math.max(2, Math.round((y1 - y0) * s)); if (!trikotCv) { trikotCv = document.createElement('canvas'); trikotCv.width = trikotCv.height = 96; }
+  const cx = trikotCv.getContext('2d', { willReadFrequently: true }); cx.drawImage(video, x0, y0, x1 - x0, y1 - y0, 0, 0, w, hh); const d = cx.getImageData(0, 0, w, hh).data, lin = (v) => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; }, g = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const farbe = (vierecke) => { const L = [[], [], []];
+    for (const q of vierecke) for (let i = 1; i <= 7; i++) for (let j = 1; j <= 7; j++) { const [X, Y] = zw(zw(q[0], q[1], 0.18 + 0.08 * i), zw(q[3], q[2], 0.18 + 0.08 * i), 0.18 + 0.08 * j), a = Math.floor((X - x0) * s), b = Math.floor((Y - y0) * s);
+      if (a < 0 || b < 0 || a >= w || b >= hh) continue; const o = (b * w + a) * 4, r = lin(d[o]), gr = lin(d[o + 1]), bl = lin(d[o + 2]), fx = g((0.4124 * r + 0.3576 * gr + 0.1805 * bl) / 0.9505), fy = g(0.2126 * r + 0.7152 * gr + 0.0722 * bl), fz = g((0.0193 * r + 0.1192 * gr + 0.9505 * bl) / 1.089); L[0].push(0.3 * (116 * fy - 16) * 2.55); L[1].push(500 * (fx - fy)); L[2].push(200 * (fy - fz)); }
+    return L[0].length < 12 ? null : L.map((q) => q.sort((a, b) => a - b)[q.length >> 1]); }; // Helligkeit zählt weniger (Schatten)
+  const F = teile.map(farbe); return F[0] && F[1] && F[2] ? F : null;
 }
 // Das Trikot sieht je nach Blickrichtung und Licht anders aus. Deshalb bis zu 24 Ansichten merken, es zählt die ähnlichste.
 const neuesTrikot = () => ({ ansichten: [], n: 0 });
-const ansichtAbstand = (T, c) => (T.ansichten.length ? Math.min(...T.ansichten.map((q) => Math.hypot(0.3 * (c[0] - q[0]), c[1] - q[1], c[2] - q[2]))) : 0);
+const kleidAbstand = (a, b) => { let s = 0, n = 0; for (let i = 0; i < 4; i++) if (a[i] && b[i]) { s += (a[i][0] - b[i][0]) ** 2 + (a[i][1] - b[i][1]) ** 2 + (a[i][2] - b[i][2]) ** 2; n++; } return Math.sqrt(s / n); };
+const ansichtAbstand = (T, c) => (T.ansichten.length ? Math.min(...T.ansichten.map((q) => kleidAbstand(c, q))) : 0);
 const trikotAbstand = (T, lm) => { const c = trikotFarbe(lm); return c ? ansichtAbstand(T, c) : null; };
 function trikotPasst(T, lm, sicher) { // false = klar andere Kleidung
   const c = lm && trikotFarbe(lm); if (!c) return true; const ab = ansichtAbstand(T, c);
@@ -1086,7 +1092,7 @@ function trikotPasst(T, lm, sicher) { // false = klar andere Kleidung
 }
 // Ein Bild verfolgen, Pose rechnen und das Ergebnis am Trikot gegenprüfen
 async function spurBild(erk, L, f) {
-  const merk = L.V.merken(), { r, funde, s } = spurSchritt(erk, L, f); let q = await poseBild(erk, r.box, r.zustand, funde);
+  L.V.nurTrikot = L.T.n >= 5; const merk = L.V.merken(), { r, funde, s } = spurSchritt(erk, L, f); let q = await poseBild(erk, r.box, r.zustand, funde);
   if (r.box && !trikotPasst(L.T, q.frame.lm, r.zustand === 'aktiv')) { L.pruef = 'abgelehnt'; L.V.ablehnen(merk, r.box, erk.farbe(video, r.box), f, s); q = await poseBild(erk, null, 'verloren', funde); }
   if (!q.frame.lm && !r.box && L.T.n >= 5 && (f % 2 === 0 || L.V.spuren.some((s) => s.passt && s.f === f))) { const w = await amTrikotFinden(erk, L, f, funde); if (w) return w; }
   return { q, r: q.frame.lm ? r : { ...r, box: null } };

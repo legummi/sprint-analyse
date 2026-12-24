@@ -33,7 +33,7 @@ class Spur {
 }
 
 export class Verfolger {
-  constructor(fps, W = 0, H = 0) { this.fps = fps; this.W = W; this.H = H; this.neuAuf = false; this.geprueft = false; /* true: nach jedem Bild prüft die App das Trikot am Skelett, dann dürfen die groben Farbgrenzen lockerer sein */ this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; this.andere = new Map(); this.zurueck = 0; this.hoehen = []; }
+  constructor(fps, W = 0, H = 0) { this.fps = fps; this.W = W; this.H = H; this.neuAuf = false; this.geprueft = false; /* true: nach jedem Bild prüft die App das Trikot am Skelett, dann dürfen die groben Farbgrenzen lockerer sein */ this.spuren = []; this.n = 0; this.ziel = null; this.zielFarbe = null; this.andere = new Map(); this.zurueck = 0; this.hoehen = []; this.nurTrikot = false; /* true: nicht nach der groben Kastenfarbe wieder aufnehmen, das übernimmt die Trikotsuche der App */ }
   // Zielperson beim Antippen festlegen
   setzeZiel(box, f, farbe) { const s = this.neu(box, f, farbe); this.ziel = s; this.zielFarbe = farbe ? farbe.slice() : null; return s; }
   // Für die Prüfung danach (Trikot am Skelett): Stand vor dem Bild merken und bei falscher Person dorthin zurück. Der Kasten bekommt eine eigene Spur als „jemand anderes“.
@@ -98,7 +98,7 @@ export class Verfolger {
       const ort = Math.min(Math.hypot(s.x - Z.x, s.y - Z.y), Math.hypot(s.x - Z.rx, s.y - Z.ry)) / zh; return { s, fa, fremd, ort, gr, rand: rand(s), k: fa + 0.12 * gr + 0.02 * Math.min(d, 8), ok: ort < weit && rand(s) && fa < (this.geprueft ? 0.55 : 0.4) && fa + 0.05 < fremd && gr < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps) };
     }).sort((a, b) => a.k - b.k), b = K[0];
     this.kandidaten = K.slice(0, 3).map((q) => [q.s.id, +q.fa.toFixed(2), +q.fremd.toFixed(2), +q.k.toFixed(2), +q.ort.toFixed(2), +weit.toFixed(2), +q.gr.toFixed(2), q.rand ? 1 : 0]); // Diagnose: Farbe, Abstand zu Fremden, Kosten, Ort und Grenze, Größe, Bildrand
-    if (!b || !b.ok || (K[1] && K[1].k - b.k < 0.08)) return null;
+    if (this.nurTrikot || !b || !b.ok || (K[1] && K[1].k - b.k < 0.08)) return null;
     this.spuren = this.spuren.filter((s) => s !== b.s); for (const k of ['x', 'y', 'rx', 'ry', 'w', 'h', 'v', 'vh', 'f', 'box', 'treffer']) Z[k] = b.s[k]; return { box: b.s.box, farbe: b.s.farbe };
   }
   kosten(s, q, f) {
