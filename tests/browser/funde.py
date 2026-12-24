@@ -18,10 +18,10 @@ JS = """async ([fps, n, tap, box]) => {
 def main():
     a = [x for x in sys.argv[1:] if x != '--gpu']; clips, aus, ids = a[0], a[1], a[2:]; os.makedirs(aus, exist_ok=True); serve(8791, ROOT)
     with sync_playwright() as p:
-        args = ['--mute-audio'] + (['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] if '--gpu' in sys.argv else []); br = p.chromium.launch(headless=True, channel='chromium', args=args)
+        args = ['--mute-audio'] + (['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] if '--gpu' in sys.argv else []); br = p.chromium.launch(headless=True, args=args, **({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {'channel': 'chromium'}))
         for i in ids:
             r = json.load(open(os.path.join(ROOT, 'tests', 'data', 'clips', i + '.ref.json'))); t = time.time(); pg = br.new_page(viewport={'width': 1200, 'height': 900}); pg.goto('http://127.0.0.1:8791/index.html'); pg.wait_for_function('window.__sprint && window.__sprint.state')
-            pg.set_input_files('#file', os.path.join(clips, i + '.mp4')); pg.wait_for_function('window.__sprint.state.duration > 0', timeout=60000); time.sleep(4); pg.set_default_timeout(1800000)
+            pg.set_input_files('#file', os.path.join(clips, i + '.mp4')); pg.wait_for_function('window.__sprint.state.duration > 0', timeout=60000); time.sleep(4); pg.wait_for_function("!document.querySelector(\"#fsTools\") || !document.querySelector(\"#fsTools\").innerText.includes(\"Suche\")", timeout=120000); time.sleep(1); pg.set_default_timeout(1800000)
             d = pg.evaluate(JS, [r['fps'], r['frames'], r['tap'], r['box']]); json.dump(d, open(os.path.join(aus, i + '.funde.json'), 'w'), separators=(',', ':')); print(i, f'{time.time() - t:.0f} s', flush=True); pg.close()
         br.close()
 main()

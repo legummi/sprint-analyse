@@ -389,7 +389,7 @@ function leuteSuchen(warte = 350) {
     try {
       const erk = await getLandmarker(() => {}); if (tok !== leuteTok || !(erk instanceof Erkenner) || !video.paused || state.step !== 3 || !$('s-setup').classList.contains('on')) return;
       const L = doppelteWeg(erk.sucheUeberall(video, state.W, state.H).filter((q) => q.score >= 0.35)), m = Math.max(0, ...L.map((q) => q.box[3] - q.box[1]));
-      state.leute = { t: video.currentTime, L: L.filter((q) => q.box[3] - q.box[1] > 0.3 * m).map((q) => [q.box[0] / state.W, q.box[1] / state.H, q.box[2] / state.W, q.box[3] / state.H]) }; drawSetupOverlay();
+      state.leute = { t: video.currentTime, L: L.filter((q) => q.box[3] - q.box[1] > 0.5 * m).map((q) => [q.box[0] / state.W, q.box[1] / state.H, q.box[2] / state.W, q.box[3] / state.H]) }; drawSetupOverlay();
     } catch {}
   }, warte);
 }
@@ -732,7 +732,7 @@ function fsRender() {
       h += tool('hurdle', t === 'hurdle' ? `Hürde ${nr} setzen` : `Hürden (${state.hurdles.length})`, '#2F6FEB', t === 'hurdle', false);
       h += `<select data-fssel="hurdleNr" aria-label="Hürde Nr.">${[1,2,3,4,5,6,7,8,9,10].map((k) => `<option value="${k}" ${k === nr ? 'selected' : ''}>Nr. ${k}${state.hurdles.some((x) => x.nr === k) ? ' ✓' : ''}</option>`).join('')}</select>`;
     }
-    hint = t === 'hurdle' ? `Freiwillig, für Abstände zur Hürde: kurz vor dem Angriff die Oberkante von Hürde ${hurdleNr()} antippen.` : t === 'person' ? (state.multi ? 'Mehrere Personen im Bild: tippe kurz auf dich.' : 'Tippe kurz auf dich.') : state.multi && !state.personPt ? 'Mehrere Personen im Bild: „Mich markieren“ wählen.' : 'Größe prüfen, dann analysieren. Hürden werden von selbst erkannt.';
+    hint = t === 'hurdle' ? `Freiwillig, für Abstände zur Hürde: kurz vor dem Angriff die Oberkante von Hürde ${hurdleNr()} antippen.` : t === 'person' ? (state.multi ? 'Mehrere Läufer: tippe auf dich.' : 'Tippe kurz auf dich.') : state.multi && !state.personPt ? 'Mehrere Personen im Bild: „Mich markieren“ wählen.' : 'Größe prüfen, dann analysieren. Hürden werden von selbst erkannt.';
   }
   // ein Eingabefeld, in dem gerade getippt wird, nicht neu aufbauen
   const ae = document.activeElement;
