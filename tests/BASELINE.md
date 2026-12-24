@@ -2,9 +2,36 @@
 
 Gemessen mit `tests/messen.mjs` gegen die geprüfte Referenz in `tests/data/clips/`. Rohwerte je Lauf: `tests/data/laeufe/`.
 
+## Stand 24.12.2026: Verfolgung, Pose und Schwenk zusammen
+
+Alte App (1cf83c2) gegen `dd5bce4`, alle 27 Clips, in der echten App auf dem Mac M2. Das Prüfset wurde für diesen Stand genau einmal gemessen.
+
+| | Entwicklung (17) alt → neu | **Prüfset (10) alt → neu** | Ziel Prüfset |
+| --- | --- | --- | --- |
+| richtige Person, Mittel der Clips | 60,6 → 86,8 % | 65,8 → **94,0 %** | 95 % |
+| richtige Person, alle Bilder | 62,9 → 86,8 % | 72,2 → **97,1 %** | 95 % |
+| falsche Person | 22,2 → 0,3 % | 14,5 → **0,5 %** | |
+| falsche Person ohne Warnung (Bilder) | 755 → 6 | 217 → **3** | 0 |
+| fremde Person, obwohl Ziel nicht im Bild (Bilder) | 1 → 2 | 29 → **3** | 0 |
+| Beinfehler bereinigt, Median / 90 % (Körperhöhe) | 16,8 / 42,9 → 1,1 / 2,9 % | 7,6 / 23,2 → **1,0 / 4,6 %** | |
+| Links/Rechts vertauscht, bereinigt | 19,5 → 0,1 % | 12,0 → **0,4 %** | |
+| Armpunkte grob falsch, bereinigt | 28,4 → 0,7 % | 11,7 → **0,3 %** | |
+
+Schlechter als die alte App: `kanto_w1_ziel` (84,7 → 37,0 %, die alte hatte dort 15,3 % falsche Person) und minimal `berlin_seite4`, `gps_400_ziel`, `kanto_m1_ziel`, `plos_hinten`. Schwach bleiben lange Verdeckungen: `kanto_w2_ziel` 30,4 %, `enugu_100b` 36,4 %, `kazan_start` 56,8 %.
+
+### Kameraschwenk
+Gemessen gegen ORB + RANSAC auf dem großen Bild (3706 Bildpaare aus 10 Entwicklungsclips): Fehler über 40 Pixel **4,7 → 0,9 %**, 98 % der Fehler unter 79 → 12 Pixel. Behalten: nur senkrechte Kanten, Vergleich von Helligkeit und Kanten, Kosten für Sprünge gegenüber dem vorigen Schwenk. Verworfen: niedrigere Kappung (schlechter), quadratische Sprungkosten (bei ruckeliger Handkamera schlechter).
+
+### Wiederaufnahme nach Verlust
+| Änderung | Wirkung | Entscheidung |
+| --- | --- | --- |
+| nur in erreichbarer Entfernung, am selben Bildrand, danach „unsicher“ | `kanto_w1_ziel` falsch 55 → 0 %, `berlin_seite1` Fremde 25 → 0 | behalten |
+| Folge: anderer Läufer über den normalen Weg (`enugu_200g` 34 % falsch) | nach 0,25 s Lücke zählt nur die ursprüngliche Kleidung: 2 % falsch | behalten |
+| gerade woanders sichtbare Personen gelten nicht als Verwechslungsgefahr | `enugu_200g` 50,7 → 88,1 % | behalten |
+
 ## Schritt 3: Pose, nur Entwicklungsset (23.12.2026)
 
-**Prüfset noch nicht gemessen.** Kommt einmal am Ende, wenn auch die Verfolgung nachgebessert ist.
+Prüfsetwerte stehen oben.
 
 Acht alte Entwicklungsclips. Beinfehler in % der Körperhöhe, Mittel der Clips. „Bereinigt“ ist die Pose, aus der die App Winkel und Kontakte rechnet.
 

@@ -1,6 +1,6 @@
 # Stand der Überarbeitung (Tracking, Pose, Bodenkontakte)
 
-Zuletzt aktualisiert: 23.12.2026. Neue Session: diese Datei zuerst lesen, dann `tests/BASELINE.md` und `tests/README.md`.
+Zuletzt aktualisiert: 24.12.2026. Neue Session: diese Datei zuerst lesen, dann `tests/BASELINE.md` und `tests/README.md`.
 
 ## Arbeitsweise (vom Nutzer festgelegt)
 
@@ -17,9 +17,9 @@ Zuletzt aktualisiert: 23.12.2026. Neue Session: diese Datei zuerst lesen, dann `
 | --- | --- | --- |
 | 0 | Clips, KI-Referenz, Messung, Basiswerte | **27 Clips fertig** (17 Entwicklung, 10 Prüfset), davon 7 mit 400 m Hürden. Ziel 40 bis 60 |
 | 1 | Personensuche | **fertig**: EfficientDet-Lite0 im Ausschnitt, bei Verlust ganzes Bild in Kacheln |
-| 2 | Verfolgung mehrerer Personen | **wieder offen**: Neue Hürden-Clips zeigen unbemerkte Verwechslung nach Verdeckung, siehe „Nächste Schritte“ |
+| 2 | Verfolgung mehrerer Personen | **fertig**: Prüfset 94,0 % richtige Person, 0,5 % falsche. Ziel 95 % knapp verfehlt |
 | 2b | „Neu antippen“ nach Verlust oder Verwechslung | **fertig** |
-| 3 | Pose | RTMPose-m und angepasste Bereinigung **fertig auf dem Entwicklungsset**. Prüfset dafür noch nicht gemessen |
+| 3 | Pose | **fertig**: RTMPose-m, schonende Bereinigung, auf dem Prüfset gemessen |
 | 4 | Bodenkontakte: Zustandsmaschine parallel zur alten Erkennung | offen, **blockiert**: kein Referenzmaterial ab 120 fps |
 | 5 | Kennwerte als Schätzung beschriften | offen |
 
@@ -33,8 +33,7 @@ Zuletzt aktualisiert: 23.12.2026. Neue Session: diese Datei zuerst lesen, dann `
 
 ## Bekannte Schwächen
 
-- **Verwechslung nach Verdeckung: behoben in vier Clips, voller Lauf steht aus.** Wiederaufnahme nur noch in erreichbarer Entfernung (0,6 Körperhöhen + 2 je Sekunde) und am selben Bildrand, danach immer „unsicher“. In der App gemessen: `kanto_w1_ziel` falsche Person 55,3 → 0,3 %, `berlin_seite1` fremder Läufer 25 → 0 Bilder. Preis: `kanto_w1_ziel` richtig 41,7 → 27,0 %, `kanto_w2_ziel` 39,7 → 30,4 %, weil dort auch echte Wiederaufnahmen abgelehnt werden.
-- **Kameraschwenk wird auf glattem Rasen falsch geschätzt** (`Schwenk.messe` in `personen.js`): in `kanto_w1_ziel` Bild 254 bis 263 springt er von +105 auf -190 Pixel. Dadurch liegt die Vorhersage falsch und echte Wiederaufnahmen scheitern.
+- 3 Bilder im Prüfset und 6 im Entwicklungsset zeigen noch unbemerkt die falsche Person (Ziel 0), jeweils ein bis drei Bilder direkt bei Überdeckungen.
 - Farbe allein trennt nicht genug: Bei einer Schwelle, die 80 % der Zielbilder behält, liegen noch 16 % der Fremden darunter. Farbe nur aus Rumpf und Hose nach Pose ist nicht besser (15 %).
 - Lange Verdeckung (`enugu_100b`, `kanto_w2_ziel`, `kazan_start`): Person bleibt danach oft verloren. Gewollt vorsichtig, „Neu antippen“ füllt den Rest.
 - Rechenzeit: RTMPose-m braucht im Browser gut das Doppelte von RTMPose-s. Auf dem M2 etwa 0,18 s je Bild. Auf dem iPhone nicht getestet, `index.html#selbsttest` misst es.
@@ -46,11 +45,10 @@ Erledigt: „Sauberer Lauf“ bei zu wenig Schritten. Der Aufruf des MediaPipe-P
 
 Wunsch des Nutzers: Die App soll „mitdenken“, ob eine Bewegung Sinn ergibt. Erster Versuch in `tests/BASELINE.md` (Laufrhythmus), Fortsetzung als Warnung und auf Material ab 120 fps.
 
-1. Kameraschwenk verbessern. Auf dem Mac rechnet `skripte/schwenk_ref.py` kleine Graubilder und die wahre Bewegung (ORB + RANSAC) nach `ergebnisse/schwenk` (Verbindung riss beim Start ab, zuerst nachsehen). Ideen: nur übernehmen, wenn das Minimum eindeutig ist, sonst den vorigen Schwenk weiterführen; Sprünge gegenüber dem vorigen Schwenk bestrafen. Lauf `s6` (Entwicklungsset mit neuer Verfolgung) prüfen: `ergebnisse/s6.log`. `node tests/spur.mjs` ist nur zum groben Vergleich brauchbar, die Aufzeichnungen enthalten am Anfang teils falsche Bilder.
-2. Danach alle Entwicklungsclips in der App messen, dann einmal das Prüfset für Schritt 2 und 3. Alte App auf den neuen Prüfclips messen (`--root app_basis`).
-3. Vergleichsvideos für die neuen Clips.
-4. Kontakte, sobald Material da ist. Prüfseite für etwa 20 Kontakte des Nutzers noch nicht gebaut.
-5. Vor `main` fragen.
+1. **Okay des Nutzers für `main` einholen** (am 24.12. gefragt).
+2. Tempo auf dem iPhone mit `index.html#selbsttest` messen lassen.
+3. Kontakte: Prüfseite für etwa 20 vom Nutzer markierte Kontakte bauen (Video ab 120 fps nötig), BioCV ab Mitte Januar.
+4. Kurze Verwechslungen direkt bei Überdeckungen, lange Verdeckungen.
 
 YouTube: Kandidaten zum Anschreiben in `tests/youtube-kandidaten.md`. Nicht herunterladen, solange der Rechteinhaber es nicht erlaubt.
 

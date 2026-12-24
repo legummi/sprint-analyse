@@ -1,0 +1,1008 @@
+[
+ {
+  "id": "enugu_100b",
+  "set": "entw",
+  "bilder": 121,
+  "richtig": 0,
+  "falsch": 48,
+  "ausfall": 73,
+  "phantom": 1,
+  "unbemerkt": 48,
+  "wechsel": 9,
+  "laengsterAusfallMs": 2400,
+  "erstAbMs": null,
+  "pctRichtig": 0,
+  "poseMed": null,
+  "pose90": null,
+  "beinMed": null,
+  "bein90": null,
+  "gelenke": {
+   "Schulter": null,
+   "Ellbogen": null,
+   "Handgelenk": null,
+   "Hüfte": null,
+   "Knie": null,
+   "Knöchel": null,
+   "Ferse": null,
+   "Fußspitze": null
+  },
+  "swapPct": null,
+  "armGrob": null,
+  "arm90": null,
+  "nMed": null,
+  "n90": null,
+  "n98": null,
+  "nDaPct": null,
+  "nSwap": null,
+  "sek": 12.2,
+  "verlauf": ".p-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx~~~~~~~~~~~~~xxx-~---------------~~~~~~~--------------------------------------------------------"
+ },
+ {
+  "id": "plos_prothese",
+  "set": "entw",
+  "bilder": 255,
+  "richtig": 5,
+  "falsch": 250,
+  "ausfall": 0,
+  "phantom": 0,
+  "unbemerkt": 250,
+  "wechsel": 6,
+  "laengsterAusfallMs": 0,
+  "erstAbMs": null,
+  "pctRichtig": 1.9607843137254901,
+  "poseMed": null,
+  "pose90": null,
+  "beinMed": null,
+  "bein90": null,
+  "gelenke": {
+   "Schulter": null,
+   "Ellbogen": null,
+   "Handgelenk": null,
+   "Hüfte": null,
+   "Knie": null,
+   "Knöchel": null,
+   "Ferse": null,
+   "Fußspitze": null
+  },
+  "swapPct": null,
+  "armGrob": null,
+  "arm90": null,
+  "nMed": null,
+  "n90": null,
+  "n98": null,
+  "nDaPct": null,
+  "nSwap": null,
+  "sek": 10.1,
+  "verlauf": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx##xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#xxxxxxxxxxxxxxxxxxx##xxxxxxx"
+ },
+ {
+  "id": "kanto_w2_ziel",
+  "set": "entw",
+  "bilder": 224,
+  "richtig": 12,
+  "falsch": 139,
+  "ausfall": 73,
+  "phantom": 0,
+  "unbemerkt": 139,
+  "wechsel": 37,
+  "laengsterAusfallMs": 2369,
+  "erstAbMs": null,
+  "pctRichtig": 5.357142857142857,
+  "poseMed": 2.152381392296713,
+  "pose90": 35.59438697177929,
+  "beinMed": 1.9723674787066012,
+  "bein90": 30.086766425642526,
+  "gelenke": {
+   "Schulter": [
+    1.1,
+    38.4
+   ],
+   "Ellbogen": [
+    2,
+    34.5
+   ],
+   "Handgelenk": [
+    6.1,
+    45
+   ],
+   "Hüfte": [
+    2.9,
+    11.2
+   ],
+   "Knie": [
+    1.7,
+    17.8
+   ],
+   "Knöchel": [
+    3.3,
+    42
+   ],
+   "Ferse": [
+    1.9,
+    45.1
+   ],
+   "Fußspitze": [
+    2.5,
+    49.5
+   ]
+  },
+  "swapPct": 10,
+  "armGrob": null,
+  "arm90": null,
+  "nMed": null,
+  "n90": null,
+  "n98": null,
+  "nDaPct": 0,
+  "nSwap": null,
+  "sek": 17.9,
+  "verlauf": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx~~~~~~~~~~~~~~~~~~~~~~~~~~~~xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx##-xxxxxxxxxx#####xxxxxxxxxxxxx##-###xxxxxxxxxxxx---------------------~~~--------------------------------------------------"
+ },
+ {
+  "id": "enugu_100g",
+  "set": "entw",
+  "bilder": 122,
+  "richtig": 8,
+  "falsch": 23,
+  "ausfall": 91,
+  "phantom": 0,
+  "unbemerkt": 23,
+  "wechsel": 9,
+  "laengsterAusfallMs": 2667,
+  "erstAbMs": null,
+  "pctRichtig": 6.557377049180328,
+  "poseMed": 2.714211174910468,
+  "pose90": 13.506854198620156,
+  "beinMed": 3.2746960194260204,
+  "bein90": 15.128256538549095,
+  "gelenke": {
+   "Schulter": [
+    1,
+    23.3
+   ],
+   "Ellbogen": [
+    2,
+    11.9
+   ],
+   "Handgelenk": [
+    5.5,
+    13.5
+   ],
+   "Hüfte": [
+    1.1,
+    11.7
+   ],
+   "Knie": [
+    2.9,
+    10.9
+   ],
+   "Knöchel": [
+    3.3,
+    14.7
+   ],
+   "Ferse": [
+    3.9,
+    19
+   ],
+   "Fußspitze": [
+    3.3,
+    42.9
+   ]
+  },
+  "swapPct": 0,
+  "armGrob": 100,
+  "arm90": 96.38063996732672,
+  "nMed": 73.65075387259613,
+  "n90": 182.00559352517362,
+  "n98": 253.04801817630423,
+  "nDaPct": 21.428571428571427,
+  "nSwap": 0,
+  "sek": 17.2,
+  "verlauf": "----xx---xxxxxxxxxxxx-#######--#x-xxxxxxxx---------------------~~~~~~~-----------------------------------~~~------------------------~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+ },
+ {
+  "id": "enugu_200g",
+  "set": "entw",
+  "bilder": 134,
+  "richtig": 24,
+  "falsch": 42,
+  "ausfall": 68,
+  "phantom": 0,
+  "unbemerkt": 42,
+  "wechsel": 9,
+  "laengsterAusfallMs": 2200,
+  "erstAbMs": null,
+  "pctRichtig": 17.91044776119403,
+  "poseMed": 2.39348733608853,
+  "pose90": 16.58182012857806,
+  "beinMed": 3.161921415968575,
+  "bein90": 19.347070750773284,
+  "gelenke": {
+   "Schulter": [
+    1.8,
+    8.7
+   ],
+   "Ellbogen": [
+    2.9,
+    16.6
+   ],
+   "Handgelenk": [
+    3,
+    21.6
+   ],
+   "Hüfte": [
+    1.9,
+    8.2
+   ],
+   "Knie": [
+    2.6,
+    19
+   ],
+   "Knöchel": [
+    3.7,
+    19.3
+   ],
+   "Ferse": [
+    3.9,
+    23.1
+   ],
+   "Fußspitze": [
+    4.4,
+    12
+   ]
+  },
+  "swapPct": 0,
+  "armGrob": 93.33333333333333,
+  "arm90": 65.17835393269445,
+  "nMed": 80.94227800576431,
+  "n90": 112.83725080345117,
+  "n98": 140.9561674862227,
+  "nDaPct": 17.424242424242426,
+  "nSwap": 0,
+  "sek": 14.3,
+  "verlauf": "-xxxxxx-xx#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#######################~~~~~~~~~~~~~---~~~~~~~~~---------------------------------------------------------------"
+ },
+ {
+  "id": "kanto_w2_huerden",
+  "set": "entw",
+  "bilder": 240,
+  "richtig": 79,
+  "falsch": 161,
+  "ausfall": 0,
+  "phantom": 0,
+  "unbemerkt": 161,
+  "wechsel": 1,
+  "laengsterAusfallMs": 0,
+  "erstAbMs": null,
+  "pctRichtig": 32.916666666666664,
+  "poseMed": 1.4363169393990958,
+  "pose90": 4.244702031255804,
+  "beinMed": 1.5694516810608838,
+  "bein90": 7.004691031540007,
+  "gelenke": {
+   "Schulter": [
+    0.8,
+    1.6
+   ],
+   "Ellbogen": [
+    1.2,
+    3.2
+   ],
+   "Handgelenk": [
+    1.4,
+    4
+   ],
+   "Hüfte": [
+    2.1,
+    3.7
+   ],
+   "Knie": [
+    1.4,
+    3.3
+   ],
+   "Knöchel": [
+    1.7,
+    7.9
+   ],
+   "Ferse": [
+    1.8,
+    7.9
+   ],
+   "Fußspitze": [
+    1.7,
+    6.7
+   ]
+  },
+  "swapPct": 0,
+  "armGrob": 3.896103896103896,
+  "arm90": 4.408074094260885,
+  "nMed": 1.6494881441507174,
+  "n90": 8.422368981672248,
+  "n98": 24.015675270645158,
+  "nDaPct": 99.31153184165233,
+  "nSwap": 0,
+  "sek": 17.5,
+  "verlauf": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx###############################################################################"
+ },
+ {
+  "id": "plos_seite_schnell",
+  "set": "entw",
+  "bilder": 255,
+  "richtig": 110,
+  "falsch": 3,
+  "ausfall": 142,
+  "phantom": 0,
+  "unbemerkt": 3,
+  "wechsel": 4,
+  "laengsterAusfallMs": 2603,
+  "erstAbMs": null,
+  "pctRichtig": 43.13725490196079,
+  "poseMed": 4.505511951666149,
+  "pose90": 27.547781934493376,
+  "beinMed": 9.929661294395732,
+  "bein90": 39.93084354412609,
+  "gelenke": {
+   "Schulter": [
+    1.9,
+    7.7
+   ],
+   "Ellbogen": [
+    4.1,
+    12.6
+   ],
+   "Handgelenk": [
+    2.6,
+    15
+   ],
+   "Hüfte": [
+    4.2,
+    7.4
+   ],
+   "Knie": [
+    5.5,
+    27.5
+   ],
+   "Knöchel": [
+    10.1,
+    44.4
+   ],
+   "Ferse": [
+    14.2,
+    46.9
+   ],
+   "Fußspitze": [
+    16.5,
+    57.9
+   ]
+  },
+  "swapPct": 22.22222222222222,
+  "armGrob": 32.91925465838509,
+  "arm90": 22.889654684430116,
+  "nMed": 18.962392398310016,
+  "n90": 54.0217819914073,
+  "n98": 68.54604738397832,
+  "nDaPct": 45.65826330532213,
+  "nSwap": 36.734693877551024,
+  "sek": 19.2,
+  "verlauf": "------------------------------------------------------------------------------x#################x##########################-#################---####-####-######################################-####x---------------------------------------------------------"
+ },
+ {
+  "id": "kanto_w2_start",
+  "set": "entw",
+  "bilder": 180,
+  "richtig": 142,
+  "falsch": 21,
+  "ausfall": 17,
+  "phantom": 0,
+  "unbemerkt": 21,
+  "wechsel": 2,
+  "laengsterAusfallMs": 567,
+  "erstAbMs": null,
+  "pctRichtig": 78.88888888888889,
+  "poseMed": 2.3026601423921798,
+  "pose90": 9.592692047237511,
+  "beinMed": 2.423978453606709,
+  "bein90": 12.640644627477652,
+  "gelenke": {
+   "Schulter": [
+    1.4,
+    3.2
+   ],
+   "Ellbogen": [
+    2.7,
+    7.2
+   ],
+   "Handgelenk": [
+    1.9,
+    8.1
+   ],
+   "Hüfte": [
+    3,
+    5.7
+   ],
+   "Knie": [
+    2.9,
+    11.3
+   ],
+   "Knöchel": [
+    2.3,
+    11.6
+   ],
+   "Ferse": [
+    2,
+    14.2
+   ],
+   "Fußspitze": [
+    2.6,
+    12.7
+   ]
+  },
+  "swapPct": 3.676470588235294,
+  "armGrob": 12.33140655105973,
+  "arm90": 12.652926638173941,
+  "nMed": 2.694736622042649,
+  "n90": 18.134671962201974,
+  "n98": 39.480841798009806,
+  "nDaPct": 98.93307468477207,
+  "nSwap": 9.022556390977444,
+  "sek": 12.3,
+  "verlauf": "##############################################################################################################################################xxxxx-----------------xxxxxxxxxxxxxxxx"
+ },
+ {
+  "id": "plos_seite",
+  "set": "entw",
+  "bilder": 255,
+  "richtig": 207,
+  "falsch": 11,
+  "ausfall": 37,
+  "phantom": 0,
+  "unbemerkt": 11,
+  "wechsel": 15,
+  "laengsterAusfallMs": 968,
+  "erstAbMs": null,
+  "pctRichtig": 81.17647058823529,
+  "poseMed": 6.37954930696063,
+  "pose90": 20.23490621561323,
+  "beinMed": 5.180796602177498,
+  "bein90": 22.38156164929081,
+  "gelenke": {
+   "Schulter": [
+    6.4,
+    16.5
+   ],
+   "Ellbogen": [
+    8.2,
+    22.3
+   ],
+   "Handgelenk": [
+    6.6,
+    21.7
+   ],
+   "Hüfte": [
+    7.3,
+    16
+   ],
+   "Knie": [
+    4,
+    16
+   ],
+   "Knöchel": [
+    4.9,
+    24.1
+   ],
+   "Ferse": [
+    5.8,
+    26.3
+   ],
+   "Fußspitze": [
+    7.8,
+    28.4
+   ]
+  },
+  "swapPct": 15.942028985507246,
+  "armGrob": 49.48096885813149,
+  "arm90": 29.134345986331716,
+  "nMed": 14.024699170585306,
+  "n90": 44.222585034809725,
+  "n98": 58.4181215716853,
+  "nDaPct": 46.13315400134499,
+  "nSwap": 44.791666666666664,
+  "sek": 16.4,
+  "verlauf": "-----------------------------x--x###########################################-#######################x#########xx####################-x###############################x#############x######--################################-xx################-##########x####"
+ },
+ {
+  "id": "kanto_w1_ziel",
+  "set": "entw",
+  "bilder": 300,
+  "richtig": 254,
+  "falsch": 46,
+  "ausfall": 0,
+  "phantom": 0,
+  "unbemerkt": 46,
+  "wechsel": 25,
+  "laengsterAusfallMs": 0,
+  "erstAbMs": null,
+  "pctRichtig": 84.66666666666667,
+  "poseMed": 1.2105853115901637,
+  "pose90": 4.017453898814884,
+  "beinMed": 1.1957308210314734,
+  "bein90": 4.548074218033574,
+  "gelenke": {
+   "Schulter": [
+    0.9,
+    2.1
+   ],
+   "Ellbogen": [
+    1.1,
+    5.1
+   ],
+   "Handgelenk": [
+    0.9,
+    3.2
+   ],
+   "Hüfte": [
+    2.5,
+    4.2
+   ],
+   "Knie": [
+    0.9,
+    2.4
+   ],
+   "Knöchel": [
+    1.2,
+    6.5
+   ],
+   "Ferse": [
+    1.3,
+    6.6
+   ],
+   "Fußspitze": [
+    1.4,
+    4.5
+   ]
+  },
+  "swapPct": 2.293577981651376,
+  "armGrob": 3.1980319803198034,
+  "arm90": 3.6516449738617744,
+  "nMed": 1.201514477175611,
+  "n90": 4.408877540819215,
+  "n98": 18.293541968062193,
+  "nDaPct": 100,
+  "nSwap": 0,
+  "sek": 19.4,
+  "verlauf": "#####xxxxxxxxxxxx##x###xxxxxxxxxxxxxxxxxxxx######################################################xxxxxx###############################################################xxxxxxx###############################################################################################################################"
+ },
+ {
+  "id": "enugu_200b",
+  "set": "entw",
+  "bilder": 104,
+  "richtig": 91,
+  "falsch": 10,
+  "ausfall": 3,
+  "phantom": 0,
+  "unbemerkt": 10,
+  "wechsel": 12,
+  "laengsterAusfallMs": 67,
+  "erstAbMs": null,
+  "pctRichtig": 87.5,
+  "poseMed": 3.4791289758331545,
+  "pose90": 16.365530774669196,
+  "beinMed": 3.205183009865614,
+  "bein90": 20.225776572548007,
+  "gelenke": {
+   "Schulter": [
+    2.8,
+    11.4
+   ],
+   "Ellbogen": [
+    5.1,
+    14.6
+   ],
+   "Handgelenk": [
+    8,
+    19.7
+   ],
+   "Hüfte": [
+    2.8,
+    5.3
+   ],
+   "Knie": [
+    4.2,
+    15.1
+   ],
+   "Knöchel": [
+    2.7,
+    21.5
+   ],
+   "Ferse": [
+    2.8,
+    23.6
+   ],
+   "Fußspitze": [
+    3.7,
+    32
+   ]
+  },
+  "swapPct": 4.938271604938271,
+  "armGrob": 33.175355450236964,
+  "arm90": 19.61861537626989,
+  "nMed": 13.942810614855123,
+  "n90": 48.94218456910747,
+  "n98": 62.18278259104751,
+  "nDaPct": 81.45580589254766,
+  "nSwap": 43.28358208955224,
+  "sek": 5.8,
+  "verlauf": "######--xx##xxx##x####~~~~~~~~~~xx#############################x#########-######x#################################"
+ },
+ {
+  "id": "berlin_seite4",
+  "set": "entw",
+  "bilder": 36,
+  "richtig": 34,
+  "falsch": 0,
+  "ausfall": 2,
+  "phantom": 0,
+  "unbemerkt": 0,
+  "wechsel": 0,
+  "laengsterAusfallMs": 67,
+  "erstAbMs": null,
+  "pctRichtig": 94.44444444444444,
+  "poseMed": 2.035871490499123,
+  "pose90": 10.753284036026145,
+  "beinMed": 1.4381643317381592,
+  "bein90": 16.96171048379797,
+  "gelenke": {
+   "Schulter": [
+    0.9,
+    3.7
+   ],
+   "Ellbogen": [
+    2.5,
+    8.9
+   ],
+   "Handgelenk": [
+    4.9,
+    14.3
+   ],
+   "Hüfte": [
+    2.9,
+    4.9
+   ],
+   "Knie": [
+    1.7,
+    6.5
+   ],
+   "Knöchel": [
+    1.1,
+    16.1
+   ],
+   "Ferse": [
+    1.2,
+    18.3
+   ],
+   "Fußspitze": [
+    1.8,
+    18.6
+   ]
+  },
+  "swapPct": 9.090909090909092,
+  "armGrob": 23.80952380952381,
+  "arm90": 17.301972601820175,
+  "nMed": 2.4746409586127274,
+  "n90": 41.03834617164152,
+  "n98": 54.25560323535182,
+  "nDaPct": 100,
+  "nSwap": 31.818181818181817,
+  "sek": 11.3,
+  "verlauf": "............................................................................##################################--........"
+ },
+ {
+  "id": "berlin_seite1",
+  "set": "entw",
+  "bilder": 30,
+  "richtig": 29,
+  "falsch": 0,
+  "ausfall": 1,
+  "phantom": 0,
+  "unbemerkt": 0,
+  "wechsel": 0,
+  "laengsterAusfallMs": 33,
+  "erstAbMs": null,
+  "pctRichtig": 96.66666666666667,
+  "poseMed": 1.2410447817445394,
+  "pose90": 4.079928590904832,
+  "beinMed": 1.1131167238478978,
+  "bein90": 3.9744011368448824,
+  "gelenke": {
+   "Schulter": [
+    1.1,
+    2.7
+   ],
+   "Ellbogen": [
+    2,
+    5.6
+   ],
+   "Handgelenk": [
+    1.4,
+    5.3
+   ],
+   "Hüfte": [
+    1.9,
+    3.1
+   ],
+   "Knie": [
+    1.1,
+    4
+   ],
+   "Knöchel": [
+    0.9,
+    2.4
+   ],
+   "Ferse": [
+    1.2,
+    5.8
+   ],
+   "Fußspitze": [
+    1.6,
+    5.5
+   ]
+  },
+  "swapPct": 4.545454545454546,
+  "armGrob": 7.894736842105263,
+  "arm90": 6.83854907966016,
+  "nMed": 1.3004850271047137,
+  "n90": 3.175684137060348,
+  "n98": 11.949661610949578,
+  "nDaPct": 100,
+  "nSwap": 0,
+  "sek": 12.5,
+  "verlauf": "....................................................................#############################-....................................."
+ },
+ {
+  "id": "kurve_zeitlupe",
+  "set": "entw",
+  "bilder": 643,
+  "richtig": 641,
+  "falsch": 1,
+  "ausfall": 1,
+  "phantom": 0,
+  "unbemerkt": 1,
+  "wechsel": 2,
+  "laengsterAusfallMs": 33,
+  "erstAbMs": null,
+  "pctRichtig": 99.68895800933126,
+  "poseMed": 2.3856302509045926,
+  "pose90": 8.968770982057066,
+  "beinMed": 3.18164249255933,
+  "bein90": 17.69988557811216,
+  "gelenke": {
+   "Schulter": [
+    2,
+    4.5
+   ],
+   "Ellbogen": [
+    2.2,
+    6.7
+   ],
+   "Handgelenk": [
+    1.5,
+    8.2
+   ],
+   "Hüfte": [
+    2.6,
+    5.1
+   ],
+   "Knie": [
+    1.7,
+    10.1
+   ],
+   "Knöchel": [
+    3.8,
+    23.1
+   ],
+   "Ferse": [
+    4.8,
+    25.6
+   ],
+   "Fußspitze": [
+    8.2,
+    16
+   ]
+  },
+  "swapPct": 8.85608856088561,
+  "armGrob": 2.7810650887573964,
+  "arm90": 5.328647429068158,
+  "nMed": 10.639396792201916,
+  "n90": 44.5275050106254,
+  "n98": 57.14611316160425,
+  "nDaPct": 85.28351360209767,
+  "nSwap": 48.91304347826087,
+  "sek": 28.1,
+  "verlauf": "################################################################################################x###################################################################################################-######################################~~~~##~#~~~#####################################################################################################################################################################################################################################################################################################################################################################################################################"
+ },
+ {
+  "id": "plos_hinten",
+  "set": "entw",
+  "bilder": 255,
+  "richtig": 255,
+  "falsch": 0,
+  "ausfall": 0,
+  "phantom": 0,
+  "unbemerkt": 0,
+  "wechsel": 0,
+  "laengsterAusfallMs": 0,
+  "erstAbMs": null,
+  "pctRichtig": 100,
+  "poseMed": 2.3785420457118245,
+  "pose90": 7.893287046223484,
+  "beinMed": 2.511551611245487,
+  "bein90": 8.61799942756147,
+  "gelenke": {
+   "Schulter": [
+    1.4,
+    2.4
+   ],
+   "Ellbogen": [
+    1.5,
+    6.6
+   ],
+   "Handgelenk": [
+    2.8,
+    8
+   ],
+   "Hüfte": [
+    6.9,
+    8
+   ],
+   "Knie": [
+    1.6,
+    5.1
+   ],
+   "Knöchel": [
+    2.3,
+    8.5
+   ],
+   "Ferse": [
+    2.8,
+    10
+   ],
+   "Fußspitze": [
+    3.7,
+    9.9
+   ]
+  },
+  "swapPct": 0.4065040650406504,
+  "armGrob": 6.954102920723226,
+  "arm90": 8.72089205137618,
+  "nMed": 9.78681469432749,
+  "n90": 18.327173308371282,
+  "n98": 26.47292943703521,
+  "nDaPct": 99.6327387198321,
+  "nSwap": 54.8780487804878,
+  "sek": 14.8,
+  "verlauf": "###############################################################################################################################################################################################################################################################"
+ },
+ {
+  "id": "zugwiderstand",
+  "set": "entw",
+  "bilder": 87,
+  "richtig": 87,
+  "falsch": 0,
+  "ausfall": 0,
+  "phantom": 0,
+  "unbemerkt": 0,
+  "wechsel": 0,
+  "laengsterAusfallMs": 0,
+  "erstAbMs": null,
+  "pctRichtig": 100,
+  "poseMed": 2.696392367000753,
+  "pose90": 9.779906669660916,
+  "beinMed": 2.4360626142139092,
+  "bein90": 12.637914063085933,
+  "gelenke": {
+   "Schulter": [
+    1.7,
+    4
+   ],
+   "Ellbogen": [
+    3.4,
+    10.6
+   ],
+   "Handgelenk": [
+    4.1,
+    11.4
+   ],
+   "Hüfte": [
+    3.6,
+    5.5
+   ],
+   "Knie": [
+    2.3,
+    4.9
+   ],
+   "Knöchel": [
+    2,
+    13.6
+   ],
+   "Ferse": [
+    2.2,
+    16.1
+   ],
+   "Fußspitze": [
+    3.3,
+    12.7
+   ]
+  },
+  "swapPct": 5.194805194805195,
+  "armGrob": 21.64179104477612,
+  "arm90": 14.599554608316037,
+  "nMed": 2.424920947031776,
+  "n90": 11.953895498142987,
+  "n98": 21.75905516791234,
+  "nDaPct": 97.55301794453507,
+  "nSwap": 3.896103896103896,
+  "sek": 4.2,
+  "verlauf": "#######################################################################################"
+ },
+ {
+  "id": "kanto_w1_start",
+  "set": "entw",
+  "bilder": 159,
+  "richtig": 159,
+  "falsch": 0,
+  "ausfall": 0,
+  "phantom": 0,
+  "unbemerkt": 0,
+  "wechsel": 0,
+  "laengsterAusfallMs": 0,
+  "erstAbMs": null,
+  "pctRichtig": 100,
+  "poseMed": 1.9788902868331373,
+  "pose90": 7.299042338746905,
+  "beinMed": 1.9622318402972554,
+  "bein90": 10.443858956893338,
+  "gelenke": {
+   "Schulter": [
+    1.5,
+    5
+   ],
+   "Ellbogen": [
+    2.1,
+    5.3
+   ],
+   "Handgelenk": [
+    1.7,
+    8.4
+   ],
+   "Hüfte": [
+    3,
+    5.2
+   ],
+   "Knie": [
+    1.8,
+    7.1
+   ],
+   "Knöchel": [
+    2,
+    12.1
+   ],
+   "Ferse": [
+    1.8,
+    15.4
+   ],
+   "Fußspitze": [
+    2.3,
+    16.7
+   ]
+  },
+  "swapPct": 4.8,
+  "armGrob": 6.222222222222222,
+  "arm90": 6.6978297277164724,
+  "nMed": 1.9849946576317625,
+  "n90": 8.290396675804123,
+  "n98": 41.72401019216827,
+  "nDaPct": 97.98087141339,
+  "nSwap": 0,
+  "sek": 10.3,
+  "verlauf": "####################################################################################################################################################~~~~~~###########"
+ }
+]
