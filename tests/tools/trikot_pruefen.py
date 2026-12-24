@@ -19,10 +19,16 @@ for cid in sys.argv[3:]:
             m = rumpf(cv2.cvtColor(im, cv2.COLOR_BGR2LAB).astype(float), d['frames'][i], W, H)
             if m is not None: M[i] = m
     kt = round(r['tap'][0] * r['fps'] - .5); nah = sorted([i for i in M if d['states'][i] == 'aktiv'], key=lambda i: abs(i - kt))[:15]; ref = np.median([M[i] for i in nah], 0); dE = lambda m: float(np.sqrt((.3 * (m[0] - ref[0])) ** 2 + (m[1] - ref[1]) ** 2 + (m[2] - ref[2]) ** 2))
-    P = {k: {round(q[0] * r['fps'] - .5): q for q in v if len(q) > 2} for k, v in r['persons'].items()}; g, f, z = [], [], ''
+    # wie in der App: vom Antippen aus nach vorn und hinten, Ansichten sammeln, nächste Ansicht zählt
+    nd = lambda a, b: float(np.sqrt((.3 * (a[0] - b[0])) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)); An = [M[i] for i in nah[:1]]; NN = {}
+    for folge in ([i for i in sorted(M) if i >= kt], [i for i in sorted(M, reverse=True) if i < kt]):
+        for i in folge:
+            NN[i] = min(nd(M[i], a) for a in An)
+            if d['states'][i] == 'aktiv' and (len(An) < 5 or NN[i] <= 34) and (len(An) < 5 or NN[i] > 6) and len(An) < 24: An.append(M[i])
+    P = {k: {round(q[0] * r['fps'] - .5): q for q in v if len(q) > 2} for k, v in r['persons'].items()}; g, f, z, g2, f2 = [], [], '', [], []
     for i, m in M.items():
         x, y = [(d['frames'][i][23][c] + d['frames'][i][24][c]) / 2 for c in (0, 1)]; D = {k: abs(L[i][1] - x) * W + abs(L[i][2] - y) * H for k, L in P.items() if i in L}
-        if r['box'][i] and D and not any(a <= i <= b for a, b in r['unsicher']): (g if min(D, key=D.get) == 'Z' else f).append(dE(m))
+        if r['box'][i] and D and not any(a <= i <= b for a, b in r['unsicher']): (g if min(D, key=D.get) == 'Z' else f).append(dE(m)); (g2 if min(D, key=D.get) == 'Z' else f2).append(NN[i])
         z += f'{i}{d["states"][i][0]}{dE(m):.0f} ' if d['states'][i] != 'aktiv' else ''
-    A += g; B += f; print(cid, 'richtig 50/90/98/max', np.round(np.percentile(g, [50, 90, 98, 100]), 0) if g else '-', 'falsch', np.round(sorted(f), 0), '\n   unsichere Bilder:', z[:700], flush=True)
+    A += g; B += f; print(cid, 'richtig 50/90/98/max', np.round(np.percentile(g, [50, 90, 98, 100]), 0) if g else '-', 'falsch', np.round(sorted(f), 0), '\n   nächste Ansicht: richtig', np.round(np.percentile(g2, [50, 90, 98, 100]), 0) if g2 else '-', 'falsch', np.round(sorted(f2), 0), 'Ansichten', len(An), '| unsicher NN', ' '.join(f'{i}:{NN[i]:.0f}' for i in sorted(NN) if d['states'][i] != 'aktiv')[:500], flush=True)
 print('gesamt richtig 95/98/99.5 %', np.round(np.percentile(A, [95, 98, 99.5]), 0), 'falsch', len(B))
