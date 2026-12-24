@@ -40,7 +40,7 @@ export class Verfolger {
   merken() { const Z = this.ziel, m = {}; for (const k of ['x', 'y', 'rx', 'ry', 'w', 'h', 'vh', 'f', 'box', 'treffer']) m[k] = Z[k]; m.v = Z.v.slice(); m.farbe = Z.farbe && Z.farbe.slice(); return { m, neuAuf: this.neuAuf, zurueck: this.zurueck }; }
   ablehnen(merk, box, farbe, f, schwenk = [0, 0]) {
     const Z = this.ziel; Object.assign(Z, merk.m); Z.voraus(schwenk, f - Z.f); this.neuAuf = merk.neuAuf; this.zurueck = merk.zurueck;
-    const s = this.neu(box, f, farbe); s.treffer = 3; if (farbe) this.andere.set(s.id, farbe); return s;
+    const s = this.neu(box, f, farbe); s.treffer = 3; if (farbe && farbAbstand(this.zielFarbe, farbe) > 0.6) this.andere.set(s.id, farbe); else s.gemischt = true; return s; // Kasten um beide: Mischfarbe nicht als fremd merken
   }
   neu(box, f, farbe) { const s = new Spur(++this.n, box, f, farbe); this.spuren.push(s); return s; }
   // Ein Bild: funde = [{ box, score, farbe }] in Pixeln, schwenk = Bildverschiebung seit dem letzten Bild.  -> { zustand, box, grund }
@@ -60,7 +60,7 @@ export class Verfolger {
     for (const q of hoch) if (!belegt.has(q)) this.neu(q.box, f, q.farbe);
     if (!Z) return { zustand: 'verloren', box: null };
     if (zielFund && warWeg > 0.25 * this.fps) this.neuAuf = true; // länger weg gewesen: auch bei guter Übereinstimmung nur unter Vorbehalt
-    if (zielFund) { this.zurueck = this.zurueck > 0 ? this.zurueck - 1 : 0; for (const s of this.spuren) if (s !== Z && s.f === f && s.treffer >= 3) this.andere.set(s.id, s.farbe); }
+    if (zielFund) { this.zurueck = this.zurueck > 0 ? this.zurueck - 1 : 0; for (const s of this.spuren) if (s !== Z && s.f === f && s.treffer >= 3 && !s.gemischt) this.andere.set(s.id, s.farbe); }
     else { const r = this.wiederfinden(f); if (!r) return { zustand: 'verloren', box: null, fehlt: f - Z.f }; zielFund = r; this.zurueck = 6; this.neuAuf = true; }
     const ueber = Math.max(0, ...funde.filter((o) => o !== zielFund).map((o) => iou(o.box, zielFund.box))), fremd = farbAbstand(this.zielFarbe, zielFund.farbe);
     // Jemand war eben noch hier und ist jetzt nicht mehr einzeln zu sehen: Dann verdecken sich die beiden, und der Kasten kann beide enthalten
