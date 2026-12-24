@@ -16,3 +16,8 @@ assert.deepEqual(zuordnen([[1, 2], [1.1, 5]]), [1, 0]); assert.deepEqual(zuordne
 { // Rechts aus dem Bild gelaufen, links kommt jemand gleich Gekleidetes herein: nicht übernehmen
   const V = new Verfolger(30, 400, 300); V.setzeZiel(K(300, 100), 0, F(3)); let r; for (let f = 1; f < 90; f++) r = V.schritt(f < 12 ? [q(300 + 10 * f, 100, 3)] : f < 40 ? [] : [q(Math.min(330, 10 + 8 * (f - 40)), 100, 3)], f); assert.equal(r.zustand, 'verloren', 'am falschen Rand übernommen'); }
 console.log('Tracker: alle Prüfungen bestanden');
+
+{ // Ein klar anders Gekleideter überholt und verdeckt die Zielperson: kein Wechsel, solange sie verdeckt ist
+  const V = new Verfolger(30, 800, 400); V.setzeZiel(K(300, 100), 0, F(3)); let falsch = 0; for (let f = 1; f < 40; f++) { const x = 180 + 6 * f, zu = Math.abs(x - 300) < 25, L = [q(x, 104, 9)]; if (!zu) L.push(q(300, 100, 3)); const r = V.schritt(L, f); if (r.box && Math.abs((r.box[0] + r.box[2]) / 2 - x) < 3 && Math.abs(x - 300) > 5) falsch++; }
+  assert(falsch === 0, 'beim Überholen auf den anderen gesprungen: ' + falsch); }
+console.log('Überholen: bestanden');

@@ -83,7 +83,7 @@ export class Verfolger {
     const weit = 0.35 + 0.035 * Math.min(fehlt, 2 * this.fps / 3); if (d > weit || gr > 0.5 + 0.01 * Math.min(fehlt, 30)) return 9;
     const fa = istZiel && this.zielFarbe ? Math.min(1, 0.5 * farbAbstand(s.farbe, q.farbe) + 0.5 * farbAbstand(this.zielFarbe, q.farbe)) : farbAbstand(s.farbe, q.farbe);
     if (istZiel && this.zielFarbe) { // Überholt jemand anders Gekleidetes: Sieht der Kasten klar eher nach einer schon bekannten anderen Person aus, ist es nicht die Zielperson
-      const eigen = Math.min(farbAbstand(this.zielFarbe, q.farbe), farbAbstand(s.farbe, q.farbe)); if (eigen > 0.45) for (const fr of this.andere.values()) if (farbAbstand(fr, q.farbe) + 0.15 < eigen) return 9;
+      const eigen = Math.min(farbAbstand(this.zielFarbe, q.farbe), farbAbstand(s.farbe, q.farbe)); if (eigen > 0.6) for (const fr of this.andere.values()) if (farbAbstand(fr, q.farbe) + 0.3 < eigen) return 9;
     }
     if (istZiel && this.zielFarbe && fehlt > 0.25 * this.fps && farbAbstand(this.zielFarbe, q.farbe) > 0.42) return 9; // länger weg: nur die ursprüngliche Kleidung zählt
     if (istZiel && fehlt > 3 && fa > 0.5) return 9; // nach einem Verlust nur wieder aufnehmen, was auch so aussieht
