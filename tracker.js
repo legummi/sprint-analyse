@@ -21,13 +21,13 @@ export function zuordnen(C, sperre = 9) {
 }
 
 class Spur {
-  constructor(id, box, f, farbe) { this.id = id; this.f = f; this.start = f; this.erst = box; this.box = box; this.farbe = farbe; this.v = [0, 0]; this.vh = 0; this.treffer = 1; const c = mitte(box); this.x = c[0]; this.y = c[1]; this.w = box[2] - box[0]; this.h = hoehe(box); }
+  constructor(id, box, f, farbe) { this.id = id; this.f = f; this.start = f; this.erst = box; this.box = box; this.farbe = farbe; this.v = [0, 0]; this.vh = 0; this.treffer = 1; const c = mitte(box); this.x = this.rx = c[0]; this.y = this.ry = c[1]; this.w = box[2] - box[0]; this.h = hoehe(box); }
   // Vorhersage: gleichförmige Bewegung plus Kameraschwenk; nach längerem Verlust klingt die Geschwindigkeit ab
-  voraus(schwenk, fehlt) { const k = fehlt > 3 ? 0.9 : 1; this.v[0] *= k; this.v[1] *= k; this.vh *= k * 0.95; this.x += this.v[0] + schwenk[0]; this.y += this.v[1] + schwenk[1]; this.h = Math.max(8, this.h + this.vh); this.w = Math.max(4, this.w); return this.kasten(); }
+  voraus(schwenk, fehlt) { const k = fehlt > 3 ? 0.9 : 1; this.v[0] *= k; this.v[1] *= k; this.vh *= k * 0.95; this.x += this.v[0] + schwenk[0]; this.y += this.v[1] + schwenk[1]; this.rx += schwenk[0]; this.ry += schwenk[1]; /* r: Lage ohne Eigenbewegung */ this.h = Math.max(8, this.h + this.vh); this.w = Math.max(4, this.w); return this.kasten(); }
   kasten() { return [this.x - this.w / 2, this.y - this.h / 2, this.x + this.w / 2, this.y + this.h / 2]; }
   nimm(box, f, farbe, lernen) {
     const c = mitte(box), h = hoehe(box), g = Math.min(this.treffer, 6) < 3 ? 0.8 : 0.55, gv = this.treffer < 3 ? 0.5 : 0.25, dx = c[0] - this.x, dy = c[1] - this.y, dh = h - this.h, dt = Math.max(1, f - this.f);
-    this.x += g * dx; this.y += g * dy; this.h += g * dh; this.w += g * (box[2] - box[0] - this.w); this.v[0] += gv * dx / dt; this.v[1] += gv * dy / dt; this.vh += 0.12 * dh / dt;
+    this.x += g * dx; this.y += g * dy; this.rx = this.x; this.ry = this.y; this.h += g * dh; this.w += g * (box[2] - box[0] - this.w); this.v[0] += gv * dx / dt; this.v[1] += gv * dy / dt; this.vh += 0.12 * dh / dt;
     this.f = f; this.treffer++; this.box = box; if (farbe && lernen) this.farbe = this.farbe ? this.farbe.map((q, i) => 0.94 * q + 0.06 * farbe[i]) : farbe;
   }
 }
@@ -71,16 +71,17 @@ export class Verfolger {
     const weit = 0.6 + 2 * fehlt / this.fps, { W, H } = this, rand = (s) => { if (!W) return true; const b = s.erst, m = 0.5 * hoehe(b); return !(Z.x > W && b[2] < W - m) && !(Z.x < 0 && b[0] > m) && !(Z.y > H && b[3] < H - m) && !(Z.y < 0 && b[1] > m); };
     const K = this.spuren.filter((s) => s !== Z && s.f === f && s.start > Z.f && s.treffer >= 3 && !this.andere.has(s.id)).map((s) => {
       const fa = Math.min(farbAbstand(this.zielFarbe, s.farbe), farbAbstand(Z.farbe, s.farbe)), fremd = Math.min(1, ...[...this.andere.values()].map((q) => farbAbstand(q, s.farbe))), gr = Math.abs(Math.log(s.h / Z.h)), d = Math.hypot(s.x - Z.x, s.y - Z.y) / Math.max(s.h, Z.h);
-      return { s, fa, fremd, k: fa + 0.12 * gr + 0.02 * Math.min(d, 8), ok: Math.hypot(s.x - Z.x, s.y - Z.y) / Z.h < weit && rand(s) && fa < 0.4 && fa + 0.05 < fremd && gr < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps) };
+      return { s, fa, fremd, k: fa + 0.12 * gr + 0.02 * Math.min(d, 8), ok: Math.min(Math.hypot(s.x - Z.x, s.y - Z.y), Math.hypot(s.x - Z.rx, s.y - Z.ry)) / Z.h < weit && rand(s) && fa < 0.4 && fa + 0.05 < fremd && gr < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps) };
     }).sort((a, b) => a.k - b.k), b = K[0];
     this.kandidaten = K.slice(0, 3).map((q) => [q.s.id, +q.fa.toFixed(2), +q.fremd.toFixed(2), +q.k.toFixed(2)]);
     if (!b || !b.ok || (K[1] && K[1].k - b.k < 0.08)) return null;
-    this.spuren = this.spuren.filter((s) => s !== b.s); for (const k of ['x', 'y', 'w', 'h', 'v', 'vh', 'f', 'box', 'treffer']) Z[k] = b.s[k]; return { box: b.s.box, farbe: b.s.farbe };
+    this.spuren = this.spuren.filter((s) => s !== b.s); for (const k of ['x', 'y', 'rx', 'ry', 'w', 'h', 'v', 'vh', 'f', 'box', 'treffer']) Z[k] = b.s[k]; return { box: b.s.box, farbe: b.s.farbe };
   }
   kosten(s, q, f) {
     const c = mitte(q.box), h = hoehe(q.box), d = Math.hypot(c[0] - s.x, c[1] - s.y) / s.h, gr = Math.abs(Math.log(h / s.h)), fehlt = f - s.f, istZiel = s === this.ziel;
     const weit = 0.35 + 0.035 * Math.min(fehlt, 2 * this.fps / 3); if (d > weit || gr > 0.5 + 0.01 * Math.min(fehlt, 30)) return 9;
     const fa = istZiel && this.zielFarbe ? Math.min(1, 0.5 * farbAbstand(s.farbe, q.farbe) + 0.5 * farbAbstand(this.zielFarbe, q.farbe)) : farbAbstand(s.farbe, q.farbe);
+    if (istZiel && this.zielFarbe && fehlt > 0.25 * this.fps && farbAbstand(this.zielFarbe, q.farbe) > 0.42) return 9; // länger weg: nur die ursprüngliche Kleidung zählt
     if (istZiel && fehlt > 3 && fa > 0.5) return 9; // nach einem Verlust nur wieder aufnehmen, was auch so aussieht
     return 0.5 * (1 - iou(s.pred || s.kasten(), q.box)) + 0.75 * fa + 0.3 * gr + 0.25 * d;
   }
