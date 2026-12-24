@@ -54,6 +54,9 @@ Die Videos selbst liegen nicht im Repo (Größe, Privatsphäre). Die Exporte in 
 | „Neu antippen“ simulieren | `python tests/browser/run_all.py CLIPS AUS --set entw --gpu --nachtippen 1` |
 | Pose-Modelle und Kästen außerhalb der App vergleichen | `python tests/tools/pose_varianten.py ID …` |
 | Funde aufzeichnen, Verfolgung ohne Browser abspielen | `python tests/browser/funde.py CLIPS FUNDE ID --gpu`, dann `node tests/spur.mjs FUNDE --verlauf` |
+| Weitere Läufer je Clip antippen | `python tests/browser/mehrere.py CLIPS REF AUS --gpu` (Referenz ungeprüft) |
+| Farbmaße für Kleidung vergleichen | `python tests/tools/kleidung_vergleichen.py REF CLIPS ID …` |
+| Sitzt das Skelett auf der richtigen Person? | `python tests/tools/trikot_pruefen.py ERGEBNIS CLIPS ID …` |
 | Trennschärfe der Kleidungsfarben | `python tests/tools/farbe_pruefen.py REF CLIPS ID …` |
 | Tracker ohne Browser | `node tests/tracker.test.mjs` |
 | Suche und Pose einzeln | `python tests/browser/erkenner_test.py CLIPS MODELLE` |

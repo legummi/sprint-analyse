@@ -2,6 +2,36 @@
 
 Gemessen mit `tests/messen.mjs` gegen die geprüfte Referenz in `tests/data/clips/`. Rohwerte je Lauf: `tests/data/laeufe/`.
 
+## Stand 24.12.2026 abends: mehrere Läufer (`adb1ca9`)
+
+Anlass: „wenn ich mehrere Läufer hab, klappt es gar nicht“. Vergleich gegen `dd5bce4` (Abschnitt darunter).
+
+| | vorher | jetzt |
+| --- | --- | --- |
+| **Prüfset (10)**, richtige Person, Mittel der Clips | 94,0 % | **94,9 %** |
+| Prüfset, richtige Person, alle Bilder | 97,1 % | **93,8 %** (schlechter) |
+| Prüfset, falsche Person / ohne Warnung | 0,5 % / 3 Bilder | 0,5 % / 2 Bilder |
+| Prüfset, fremde Person, obwohl Ziel nicht im Bild | 3 Bilder | 10 Bilder (schlechter, `berlin_hoch`) |
+| Entwicklung (17), Mittel, Zwischenstand `7af898b` | 86,8 % | 91,6 %, falsch 0,2 % |
+| 34 weitere Läufer in Entwicklungsclips, Zwischenstand `a9b12c7` | 81,1 %, falsch 6,1 % (live `ba17190`: 74,9 %, 5,5 %) | 84,2 %, falsch 5,1 % |
+
+**Einschränkung:** Das Prüfset wurde an diesem Abend viermal gemessen (`293a532`, `54bab77`, `7af898b`, `adb1ca9`). Eingestellt wurde nur auf Entwicklungsclips, aber dass zwei Prüfclips mehr Ausfälle hatten, war beim letzten Schritt bekannt. Der Wert ist damit nicht mehr ganz unabhängig. Für das nächste Urteil neue Prüfclips anlegen.
+
+Referenz der 34 weiteren Läufer ungeprüft; einige Ausreißer sind Fehler der Referenz (Zuschauerkopf, Spurwechsel).
+
+Einzelne Clips: `enugu_100b` 36,4 → 81,8 %, `kanto_w2_ziel` 30,4 → 62,5 %, `enugu_200g` 88,1 → 97,8 %, `kazan_start` 56,8 → 86,4 %. Schlechter: `kanto_m1_ziel` 99,0 → 78,0 % (mehr „verloren“, keine falsche Person). Weiter schwach: `kanto_w1_ziel` 38,3 % (fast gleich gekleidete Läuferinnen).
+
+| Änderung | Wirkung | Entscheidung |
+| --- | --- | --- |
+| Mehrere Personen im Bild: Rahmen zeigen, ohne Antippen keine Auswertung | keine Auswertung der falschen Person | behalten |
+| Trikot am Skelett prüfen statt nur Kastenfarbe | Überholen in `enugu_200g`: Skelett bleibt nicht mehr auf dem Falschen | behalten |
+| Vier Streifen (Schulter, Brust, Bauch, Hose) statt eines Rumpfwerts | bei 1 % Verwechslung 25 → 58 % der echten Bilder erkannt (`kleidung_vergleichen.py`) | behalten |
+| Wiederaufnahme nur über das Trikot, nicht über die Kastenfarbe | `kanto_w1_ziel` falsch 52 → 0,7 % | behalten |
+| Größe vor der Verdeckung statt des letzten, halb verdeckten Kastens | Voraussetzung für `enugu_100b`, `kanto_w2_ziel` | behalten |
+| Auch an derselben Stelle im Bild suchen, wenn die Kamera schwenkt | `enugu_100b` | behalten, ohne Schwenk-Bedingung 50 Bilder mit Fremden in `berlin_*` |
+| Ablehnen nur, wenn ein Tausch möglich war | `kanto_w2_start` 76,7 → 100 % | behalten |
+| Kastenbreite bestrafen, Sprung der Farbähnlichkeit | schadet | verworfen |
+
 ## Stand 24.12.2026: Verfolgung, Pose und Schwenk zusammen
 
 Alte App (1cf83c2) gegen `dd5bce4`, alle 27 Clips, in der echten App auf dem Mac M2. Das Prüfset wurde für diesen Stand genau einmal gemessen.
