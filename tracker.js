@@ -43,7 +43,9 @@ export class Verfolger {
     const s = this.neu(box, f, farbe); s.treffer = 3; if (farbe && farbAbstand(this.zielFarbe, farbe) > 0.6) this.andere.set(s.id, farbe); else s.gemischt = true; return s; // Kasten um beide: Mischfarbe nicht als fremd merken
   }
   neu(box, f, farbe) { const s = new Spur(++this.n, box, f, farbe); this.spuren.push(s); return s; }
-  ort(s) { const Z = this.ziel; return Math.min(Math.hypot(s.x - Z.x, s.y - Z.y), Math.hypot(s.x - Z.rx, s.y - Z.ry)); }
+  // Abstand zu dort, wo die verlorene Person sein kann: weitergelaufen, stehen geblieben oder, weil die Kamera mitschwenkt, an derselben Stelle im Bild
+  imBild(s) { const c = mitte(this.ziel.box); return Math.hypot(s.x - c[0], s.y - c[1]); }
+  ort(s) { const Z = this.ziel; return Math.min(Math.hypot(s.x - Z.x, s.y - Z.y), Math.hypot(s.x - Z.rx, s.y - Z.ry), this.imBild(s)); }
   // Ein Bild: funde = [{ box, score, farbe }] in Pixeln, schwenk = Bildverschiebung seit dem letzten Bild.  -> { zustand, box, grund }
   schritt(funde, f, schwenk = [0, 0]) {
     const Z = this.ziel, halten = Math.round(this.fps * 1.0), warWeg = Z ? f - 1 - Z.f : 0;
@@ -80,8 +82,8 @@ export class Verfolger {
   volleHoehe() { return Math.max(this.ziel.h, ...this.hoehen.map((q) => q[1])); }
   // Wer nach Ort, Größe und Bildrand die verlorene Person sein könnte (ohne Farbe). Die App prüft diese am Trikot und ruft dann uebernehmen() auf.
   moegliche(f) {
-    const Z = this.ziel, fehlt = f - Z.f; if (fehlt < 4) return []; const h = this.volleHoehe(), weit = 0.6 + 2 * fehlt / this.fps, rand = this.randPasst(), ort = (s) => Math.min(Math.hypot(s.x - Z.x, s.y - Z.y), Math.hypot(s.x - Z.rx, s.y - Z.ry)) / h;
-    return this.spuren.filter((s) => s !== Z && s.f === f && s.start > Z.f && s.treffer >= 3 && !this.andere.has(s.id) && ort(s) < weit && rand(s) && Math.abs(Math.log(s.h / h)) < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps)).sort((a, b) => farbAbstand(this.zielFarbe, a.farbe) - farbAbstand(this.zielFarbe, b.farbe)).slice(0, 3);
+    const Z = this.ziel, fehlt = f - Z.f; if (fehlt < 4) return []; const h = this.volleHoehe(), weit = 0.6 + 2 * fehlt / this.fps, rand = this.randPasst();
+    return this.spuren.filter((s) => s !== Z && s.f === f && s.start > Z.f && s.treffer >= 3 && !this.andere.has(s.id) && this.ort(s) / h < weit && (rand(s) || this.imBild(s) / h < weit) && Math.abs(Math.log(s.h / h)) < 0.6 + 0.5 * Math.min(1.5, fehlt / this.fps)).sort((a, b) => farbAbstand(this.zielFarbe, a.farbe) - farbAbstand(this.zielFarbe, b.farbe)).slice(0, 3);
   }
   naeher(b, f) { const Z = this.ziel, h = this.volleHoehe(), d = this.ort(b); return this.spuren.filter((s) => s !== Z && s !== b && s.f === f && s.start > Z.f && !this.andere.has(s.id) && s.h > 0.25 * h && s.h < 2 * h && this.ort(s) < d); }
   uebernehmen(s, f) { const Z = this.ziel; this.spuren = this.spuren.filter((q) => q !== s); for (const k of ['x', 'y', 'rx', 'ry', 'w', 'h', 'v', 'vh', 'f', 'box', 'treffer']) Z[k] = s[k]; this.zurueck = 6; this.neuAuf = true; this.hoehen = [[f, hoehe(s.box)]]; return { zustand: 'unsicher', box: s.box, neuAuf: true }; }
